@@ -27,5 +27,5 @@ export const parseDecimal = (value) => {
 };
 
 export const parseQuantity = (value) => {
-    return parseFloat(parseFloat(value || 0).toFixed(4));
+    return parseFloat(parseFloat(value || 0).toFixed(0));
 };

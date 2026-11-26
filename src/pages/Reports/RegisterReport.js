@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import { Card, CardBody, Col, Container, Row, Input, Label, Button } from "reactstrap";
-import Select from "react-select";
+import Select ,{components} from "react-select";
 import { APIClient } from "../../helpers/api_helper";
 import * as url from "../../helpers/url_helper";
 import ExportButton from "../../Components/Common/ExportButton";
@@ -10,6 +10,7 @@ import SalePurchaseRegisterPartywise from "./SalePurchaseRegisterPartywise";
 import SalePurchaseRegisterDatewise from "./SalePurchaseRegisterDatewise";
 import SalePurchaseRegisterMonthwise from "./SalePurchaseRegisterMonthWise";
 import SalePurTransactionWiseRpt from "./SalePurTransactionWiseRpt";
+import { sqlEqualsOrIn } from "./registerFilterSql";
 
 const REPORT_TYPE_OPTIONS = [
   { value: "date", label: "Date Wise" },
@@ -29,59 +30,240 @@ const REPORT_ENDPOINTS = {
   transaction: url.GET_SALE_PURCHASE_REGISTER_TRANSACTIONWISE,
 };
 
+const SUMMARY_AMOUNT_COLUMNS = [
+  { accessor: "taxableAmount", label: "Taxable Amt" },
+  { accessor: "igstAmount", label: "IGST" },
+  { accessor: "cgstAmount", label: "CGST" },
+  { accessor: "sgstAmount", label: "SGST" },
+  { accessor: "taxAmount", label: "Tax Amount" },
+  { accessor: "totalAmount", label: "Total Amount" },
+  { accessor: "totDiscount", label: "Exp Discount" },
+  { accessor: "roundOff", label: "Round Off" },
+  { accessor: "finalAmount", label: "Final Amount" },
+  { accessor: "addPrice", label: "Add Price" },
+  { accessor: "addAmount", label: "Add Amount" },
+];
+
 const EXPORT_COLUMNS = {
   inv: [
-    "invDate", "invNo", "invType", "customerName", "qty", "avgPrice", "taxableAmount",
-    "igst", "cgst", "sgst", "taxAmount", "totalAmount", "expDiscount", "roundOff",
-    "finalAmount", "addPrice", "addAmount",
-  ],
-  item: [
-    "itemName", "qty", "cogs", "avgPrice", "taxableAmount",
-    "sgst", "cgst", "igst", "taxAmount", "totalAmount",
-    "addPrice", "addAmount",
+    { accessor: "invDate", label: "Date" },
+    { accessor: "invNo", label: "Invoice No" },
+    { accessor: "invType", label: "Type" },
+    { accessor: "partyName", label: "Customer" },
+    { accessor: "qty", label: "Qty" },
+    { accessor: "avgPrice", label: "Avg Price" },
+    { accessor: "taxableAmount", label: "Taxable" },
+    { accessor: "igstAmount", label: "IGST" },
+    { accessor: "cgstAmount", label: "CGST" },
+    { accessor: "sgstAmount", label: "SGST" },
+    { accessor: "taxAmount", label: "Tax Amt" },
+    { accessor: "totalAmount", label: "Total Amt" },
+    { accessor: "totDiscount", label: "Discount" },
+    { accessor: "roundOff", label: "Round Off" },
+    { accessor: "finalAmount", label: "Final Amt" },
+    { accessor: "addPrice", label: "Add Price" },
+    { accessor: "addAmount", label: "Add Amt" },
   ],
   party: [
-    "customerName", "invType", "totalQty", "avgPrice", "taxableAmount", "igst",
-    "cgst", "sgst", "taxAmount", "totalAmount", "expDiscount", "roundOff", "finalAmount", "addPrice", "addAmount",
+    { accessor: "partyName", label: "Customer" },
+    { accessor: "invType", label: "Type" },
+    { accessor: "qty", label: "Total Qty" },
+    { accessor: "avgPrice", label: "Avg Price" },
+    ...SUMMARY_AMOUNT_COLUMNS,
   ],
   date: [
-    "invDate", "invType", "totalQty", "avgPrice", "taxableAmount", "igst", "cgst",
-    "sgst", "taxAmount", "totalAmount", "expDiscount", "roundOff", "finalAmount", "addPrice", "addAmount",
+    { accessor: "invDate", label: "Date" },
+    { accessor: "invType", label: "Type" },
+    { accessor: "qty", label: "Total Qty" },
+    { accessor: "avgPrice", label: "Avg Price" },
+    ...SUMMARY_AMOUNT_COLUMNS,
   ],
   month: [
-    "invNo", "invType", "totalQty", "avgPrice", "taxableAmount", "igst",
-    "cgst", "sgst", "taxAmount", "totalAmount", "expDiscount", "roundOff", "finalAmount", "addPrice", "addAmount",
-  ],
-  transaction: [
-    "invDate", "invNo", "invType", "customerName", "itemName", "qty", "cogs", "rate", "taxableAmount", "taxAmount", "totalAmount", "finalAmount"
+    { accessor: "invNo", label: "Month" },
+    { accessor: "invType", label: "Type" },
+    { accessor: "qty", label: "Total Qty" },
+    { accessor: "avgPrice", label: "Avg Price" },
+    ...SUMMARY_AMOUNT_COLUMNS,
   ],
 };
 
-const normalizeData = (data) => {
-  return (data || []).map(item => ({
-    ...item,
-    invDate: formatDateExcel(item.invDate || item.InvDate || item.inv_date || ""),
-    invNo: item.invNo || item.InvNo || item.inv_no || "",
-    invType: item.invType || item.InvType || item.inv_type || "",
-    customerName: item.customerName || item.customer_name || item.partyName || item.PartyName || item.display_name || item.Party_Name || item.Party_name || "",
-    itemName: item.itemName || item.item_name || item.productName || item.product_name || item.ProductName || "",
-    qty: Number(item.qty || item.Qty || item.quantity || 0),
-    cogs: Number(item.cogs || item.Cogs || item.COGS || item.costPrice || item.CostPrice || item.itemCogs || item.item_cogs || 0),
-    rate: Number(item.avgPrice || item.AvgPrice || item.avg_price || item.rate || item.Rate || 0),
-    totalQty: Number(item.totalQty || item.total_qty || item.qty || 0),
-    avgPrice: Number(item.avgPrice || item.AvgPrice || item.avg_price || 0),
-    taxableAmount: Number(item.taxableAmount || item.TaxableAmount || item.Taxable_Amount || item.taxable_amount || item.itemTaxableAmount || item.item_taxable_amount || 0),
-    igst: Number(item.igst || item.igst_amount || item.igstAmount || item.IgstAmount || item.Igst_Amount || 0),
-    cgst: Number(item.cgst || item.cgst_amount || item.cgstAmount || item.CgstAmount || item.Cgst_Amount || 0),
-    sgst: Number(item.sgst || item.sgst_amount || item.sgstAmount || item.SgstAmount || item.Sgst_Amount || 0),
-    taxAmount: Number(item.taxAmount || item.TaxAmount || item.Tax_Amount || item.tax_amount || 0),
-    totalAmount: Number(item.totalAmount || item.TotalAmount || item.Total_Amount || item.total_amount || 0),
-    expDiscount: Number(item.expDiscount || item.exp_discount || item.totDiscount || item.TotDiscount || item.Tot_Discount || 0),
-    roundOff: Number(item.roundOff || item.RoundOff || item.Round_Off || item.round_off || 0),
-    finalAmount: Number(item.finalAmount || item.FinalAmount || item.Final_Amount || item.final_amount || 0),
-    addPrice: Number(item.addPrice || item.AddPrice || item.Add_Price || item.add_price || 0),
-    addAmount: Number(item.addAmount || item.AddAmount || item.Add_Amount || item.add_amount || 0),
-  }));
+const TOTAL_ROW_STYLE = {
+  font: { bold: true },
+  fill: { fgColor: { rgb: "E8E8E8" } },
+};
+
+const multiFilterSelectStyles = {
+  menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+  control: (base) => ({
+    ...base,
+    alignItems: "flex-start",
+    minHeight: 38,
+    backgroundColor: "rgba(64, 81, 137, 0.08)",
+  }),
+  valueContainer: (base) => ({
+    ...base,
+    maxHeight: 90,
+    overflowY: "auto",
+  }),
+};
+const CheckboxOption = (props) => {
+  return (
+      <components.Option {...props}>
+          <div className="d-flex align-items-center gap-2">
+              <input
+                  type="checkbox"
+                  checked={props.isSelected}
+                  readOnly
+                  className="form-check-input mt-0"
+              />
+              <span>{props.label}</span>
+          </div>
+      </components.Option>
+  );
+};
+
+const roundTo = (value, decimals = 2) => {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return 0;
+  const factor = 10 ** decimals;
+  return Math.round((n + Number.EPSILON) * factor) / factor;
+};
+
+const pick = (item, keys) => {
+  if (!item) return undefined;
+  for (const key of keys) {
+    if (!Object.prototype.hasOwnProperty.call(item, key)) continue;
+    const value = item[key];
+    if (value !== undefined && value !== null && value !== "") return value;
+  }
+  return undefined;
+};
+
+const pickNum = (item, keys) => {
+  const n = Number(pick(item, keys));
+  return Number.isFinite(n) ? n : 0;
+};
+
+const pickStr = (item, keys) => {
+  const value = pick(item, keys);
+  return value === undefined || value === null ? "" : String(value);
+};
+
+const formatDisplayDate = (value, yearDigits = 2) => {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  const day = String(date.getDate()).padStart(2, "0");
+  const month = date.toLocaleString("en-GB", { month: "short" });
+  const year = yearDigits === 4 ? String(date.getFullYear()) : String(date.getFullYear()).slice(-2);
+  return `${day} ${month} ${year}`;
+};
+
+const mapAmounts = (item) => ({
+  taxableAmount: roundTo(pickNum(item, ["taxableAmount", "TaxableAmount", "Taxable_Amount", "taxable_amount"])),
+  igstAmount: roundTo(pickNum(item, ["igstAmount", "IgstAmount", "Igst_Amount", "igst_amount"])),
+  cgstAmount: roundTo(pickNum(item, ["cgstAmount", "CgstAmount", "Cgst_Amount", "cgst_amount"])),
+  sgstAmount: roundTo(pickNum(item, ["sgstAmount", "SgstAmount", "Sgst_Amount", "sgst_amount"])),
+  taxAmount: roundTo(pickNum(item, ["taxAmount", "TaxAmount", "Tax_Amount", "tax_amount"])),
+  totalAmount: roundTo(pickNum(item, ["totalAmount", "TotalAmount", "Total_Amount", "total_amount"])),
+  totDiscount: roundTo(pickNum(item, ["totDiscount", "TotDiscount", "Tot_Discount", "tot_discount", "expDiscount", "exp_discount"])),
+  roundOff: roundTo(pickNum(item, ["roundOff", "RoundOff", "Round_Off", "round_off"])),
+  finalAmount: roundTo(pickNum(item, ["finalAmount", "FinalAmount", "Final_Amount", "final_amount"])),
+  addPrice: roundTo(pickNum(item, ["addPrice", "AddPrice", "Add_Price", "add_price"])),
+  addAmount: roundTo(pickNum(item, ["addAmount", "AddAmount", "Add_Amount", "add_amount"])),
+});
+
+const mapSummaryRow = (item, { dateYearDigits = 2, qtyDecimals = 2 } = {}) => ({
+  invDate: formatDisplayDate(pick(item, ["invDate", "InvDate", "inv_date"]), dateYearDigits),
+  invNo: pickStr(item, ["invNo", "InvNo", "inv_no"]),
+  invType: pickStr(item, ["invType", "InvType", "inv_type"]),
+  partyName: pickStr(item, ["partyName", "PartyName", "customerName", "customer_name", "display_name", "Party_Name", "Party_name"]),
+  qty: roundTo(pickNum(item, ["qty", "Qty", "totalQty", "total_qty", "quantity"]), qtyDecimals),
+  avgPrice: roundTo(pickNum(item, ["avgPrice", "AvgPrice", "avg_price"])),
+  ...mapAmounts(item),
+});
+
+const mapItemRow = (item) => {
+  const qty = pickNum(item, ["qty", "Qty", "quantity"]);
+  const unitCogs = Object.prototype.hasOwnProperty.call(item, "unitCogs")
+    ? Number(item.unitCogs) || 0
+    : pickNum(item, ["cogs", "Cogs", "COGS", "costPrice", "CostPrice", "itemCogs", "item_cogs"]);
+
+  return {
+    productName: pickStr(item, ["productName", "ProductName", "product_name", "itemName", "item_name"]),
+    qty: roundTo(qty),
+    unitCogs: roundTo(unitCogs),
+    avgPrice: roundTo(pickNum(item, ["avgPrice", "AvgPrice", "avg_price", "rate", "Rate"])),
+    ...mapAmounts(item),
+  };
+};
+
+const mapTransactionLine = (item) => {
+  const qty = pickNum(item, ["qty", "Qty", "quantity"]);
+  const unitCogs = Object.prototype.hasOwnProperty.call(item, "unitCogs")
+    ? Number(item.unitCogs) || 0
+    : pickNum(item, ["itemCogs", "ItemCogs", "item_cogs", "cogs", "Cogs", "COGS", "costPrice"]);
+  const productName = pickStr(item, ["productName", "ProductName", "product_name", "item_name", "itemName"]);
+  const partyName = pickStr(item, ["displayPartyName"])
+    || pickStr(item, ["partyName", "PartyName", "customerName", "customer_name", "display_name", "Party_Name", "Party_name"]);
+
+  return {
+    invDate: pick(item, ["invDate", "InvDate", "inv_date"]) || "",
+    invNo: pickStr(item, ["invNo", "InvNo", "inv_no"]),
+    partyName,
+    productName,
+    qty: roundTo(qty),
+    unitCogs: roundTo(unitCogs),
+    rate: roundTo(
+      Object.prototype.hasOwnProperty.call(item, "rate")
+        ? Number(item.rate) || 0
+        : pickNum(item, ["avgPrice", "AvgPrice", "avg_price", "Rate"])
+    ),
+    itemTaxableAmount: roundTo(pickNum(item, ["itemTaxableAmount", "ItemTaxableAmount", "item_taxable_amount", "taxableAmount", "TaxableAmount"])),
+    itemIgstAmount: roundTo(pickNum(item, ["itemIgstAmount", "ItemIgstAmount", "item_igst_amount", "igstAmount", "IgstAmount"])),
+    itemCgstAmount: roundTo(pickNum(item, ["itemCgstAmount", "ItemCgstAmount", "item_cgst_amount", "cgstAmount", "CgstAmount"])),
+    itemSgstAmount: roundTo(pickNum(item, ["itemSgstAmount", "ItemSgstAmount", "item_sgst_amount", "sgstAmount", "SgstAmount"])),
+    itemTaxAmount: roundTo(pickNum(item, ["itemTaxAmount", "ItemTaxAmount", "item_tax_amount", "taxAmount", "TaxAmount"])),
+    itemTotalAmount: roundTo(pickNum(item, ["itemTotalAmount", "ItemTotalAmount", "item_total_amount", "totalAmount", "TotalAmount"])),
+  };
+};
+
+const buildSummaryTotal = (rows, labelKey, qtyDecimals = 2) => {
+  const sums = rows.reduce((acc, row) => {
+    acc.qty += Number(row.qty) || 0;
+    acc.taxableAmount += Number(row.taxableAmount) || 0;
+    acc.igstAmount += Number(row.igstAmount) || 0;
+    acc.cgstAmount += Number(row.cgstAmount) || 0;
+    acc.sgstAmount += Number(row.sgstAmount) || 0;
+    acc.taxAmount += Number(row.taxAmount) || 0;
+    acc.totalAmount += Number(row.totalAmount) || 0;
+    acc.totDiscount += Number(row.totDiscount) || 0;
+    acc.roundOff += Number(row.roundOff) || 0;
+    acc.finalAmount += Number(row.finalAmount) || 0;
+    acc.addAmount += Number(row.addAmount) || 0;
+    return acc;
+  }, {
+    qty: 0, taxableAmount: 0, igstAmount: 0, cgstAmount: 0, sgstAmount: 0,
+    taxAmount: 0, totalAmount: 0, totDiscount: 0, roundOff: 0, finalAmount: 0, addAmount: 0,
+  });
+
+  return {
+    [labelKey]: "Overall Total",
+    qty: roundTo(sums.qty, qtyDecimals),
+    avgPrice: roundTo(sums.qty ? sums.taxableAmount / sums.qty : 0),
+    taxableAmount: roundTo(sums.taxableAmount),
+    igstAmount: roundTo(sums.igstAmount),
+    cgstAmount: roundTo(sums.cgstAmount),
+    sgstAmount: roundTo(sums.sgstAmount),
+    taxAmount: roundTo(sums.taxAmount),
+    totalAmount: roundTo(sums.totalAmount),
+    totDiscount: roundTo(sums.totDiscount),
+    roundOff: roundTo(sums.roundOff),
+    finalAmount: roundTo(sums.finalAmount),
+    addPrice: roundTo(sums.qty ? sums.addAmount / sums.qty : 0),
+    addAmount: roundTo(sums.addAmount),
+    _style: TOTAL_ROW_STYLE,
+  };
 };
 
 const formatDateForApi = (date) => {
@@ -90,16 +272,6 @@ const formatDateForApi = (date) => {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
-};
-
-const formatDateExcel = (d) => {
-  if (!d) return "";
-  const date = new Date(d);
-  if (isNaN(date.getTime())) return d;
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const year = date.getFullYear();
-  return `${day}/${month}/${year}`;
 };
 
 const RegisterReport = ({ type }) => {
@@ -113,11 +285,12 @@ const RegisterReport = ({ type }) => {
     const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
     return [firstDay, lastDay];
   });
-  const [selectedParty, setSelectedParty] = useState(null);
-  const [selectedProduct, setSelectedProduct] = useState(null);
-  const [invoiceNo, setInvoiceNo] = useState("");
+  const [selectedParty, setSelectedParty] = useState([]);
+  const [selectedProduct, setSelectedProduct] = useState([]);
+  const [invoiceNo, setInvoiceNo] = useState([]);
   const [partyOptions, setPartyOptions] = useState([]);
   const [productOptions, setProductOptions] = useState([]);
+  const [invoiceOptions, setInvoiceOptions] = useState([]);
   const [refreshKey, setRefreshKey] = useState(0);
   const [companyInfo, setCompanyInfo] = useState(null);
   const [fromDate, setFromDate] = useState("2026-04-01");
@@ -137,14 +310,31 @@ const RegisterReport = ({ type }) => {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [partiesRes, productsRes, compRes] = await Promise.all([
+        const toList = (res) => (Array.isArray(res) ? res : res?.data || []);
+        const [partiesRes, productsRes, compRes, salesRes, purchaseRes] = await Promise.all([
           api.get(url.GET_PARTIES),
           api.get(url.GET_PRODUCTS_DETAILS),
           api.get(url.GET_COMPANY_PROFILE),
+          api.get(url.GET_SALES_TRANSACTIONS).catch(() => []),
+          api.get(url.GET_PURCHASE_TRANSACTIONS).catch(() => []),
         ]);
-        const parties = Array.isArray(partiesRes) ? partiesRes : partiesRes?.data || [];
-        const products = Array.isArray(productsRes) ? productsRes : productsRes?.data || [];
+        const parties = toList(partiesRes);
+        const products = toList(productsRes);
         setCompanyInfo(compRes?.data || compRes);
+        const wantedType = invTypeValue.toLowerCase();
+        const invoiceNumbers = [...toList(salesRes), ...toList(purchaseRes)]
+          .filter((row) => {
+            const rowType = String(row.invType || row.InvType || "").trim().toLowerCase();
+            if (wantedType === "sales") return !rowType || rowType === "sales";
+            return rowType === wantedType;
+          })
+          .map((row) => String(row.invNo || row.InvNo || "").trim())
+          .filter(Boolean);
+        setInvoiceOptions(
+          [...new Set(invoiceNumbers)]
+            .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+            .map((no) => ({ value: no, label: no })),
+        );
         setPartyOptions(
           parties.map((p) => {
             const name =
@@ -185,9 +375,9 @@ const RegisterReport = ({ type }) => {
   const clearFilters = () => {
     if (fromRef.current) fromRef.current.value = "2026-04-01";
     if (toRef.current) toRef.current.value = "2026-04-30";
-    setSelectedParty(null);
-    setSelectedProduct(null);
-    setInvoiceNo("");
+    setSelectedParty([]);
+    setSelectedProduct([]);
+    setInvoiceNo([]);
     setRefreshKey((prev) => prev + 1);
   };
 
@@ -213,24 +403,50 @@ const RegisterReport = ({ type }) => {
   }, [appliedReportType, invTypeValue, globalFilters, refreshKey, currentPage, rowsPerPage]);
 
   const titlePrefix = type === "SALE" ? "Sale" : "Purchase";
-  const exportColumns = useMemo(
-    () => {
-      let baseCols = EXPORT_COLUMNS[appliedReportType] || [];
-      if ((appliedReportType === "transaction" || appliedReportType === "item") && invTypeValue !== "Sales") {
-        baseCols = baseCols.filter(c => c !== "cogs");
-      }
-      return baseCols.map((key) => ({
-        accessor: key,
-        label: key
-          .replace(/([A-Z])/g, " $1")
-          .replace(/_/g, " ")
-          .replace(/\s+/g, " ")
-          .trim()
-          .replace(/^./, (c) => c.toUpperCase()),
-      }));
-    },
-    [appliedReportType, invTypeValue],
-  );
+  const isSale = invTypeValue === "Sales";
+  const exportColumns = useMemo(() => {
+    if (appliedReportType === "item") {
+      const cols = [
+        { accessor: "productName", label: "Item" },
+        { accessor: "qty", label: "Total Qty" },
+      ];
+      if (isSale) cols.push({ accessor: "unitCogs", label: "COGS" });
+      cols.push(
+        { accessor: "avgPrice", label: "Avg Price" },
+        { accessor: "taxableAmount", label: "Taxable Amt" },
+        { accessor: "igstAmount", label: "IGST" },
+        { accessor: "cgstAmount", label: "CGST" },
+        { accessor: "sgstAmount", label: "SGST" },
+        { accessor: "taxAmount", label: "Tax Amount" },
+        { accessor: "totalAmount", label: "Total Amount" },
+        { accessor: "addPrice", label: "Add Price" },
+        { accessor: "addAmount", label: "Add Amount" },
+      );
+      return cols;
+    }
+
+    if (appliedReportType === "transaction") {
+      const cols = [
+        { accessor: "invDate", label: "Date" },
+        { accessor: "invNo", label: "Inv No" },
+        { accessor: "partyName", label: "Party / Product" },
+        { accessor: "qty", label: "Qty" },
+      ];
+      if (isSale) cols.push({ accessor: "unitCogs", label: "COGS" });
+      cols.push(
+        { accessor: "rate", label: "Rate" },
+        { accessor: "itemTaxableAmount", label: "Taxable" },
+        { accessor: "itemIgstAmount", label: "IGST" },
+        { accessor: "itemCgstAmount", label: "CGST" },
+        { accessor: "itemSgstAmount", label: "SGST" },
+        { accessor: "itemTaxAmount", label: "Tax" },
+        { accessor: "itemTotalAmount", label: "Amount" },
+      );
+      return cols;
+    }
+
+    return EXPORT_COLUMNS[appliedReportType] || [];
+  }, [appliedReportType, isSale]);
 
   const headerRows = useMemo(() => {
     const reportLabel = REPORT_TYPE_OPTIONS.find(opt => opt.value === appliedReportType)?.label || appliedReportType;
@@ -243,8 +459,6 @@ const RegisterReport = ({ type }) => {
   }, [titlePrefix, appliedReportType, companyInfo]);
 
   const fetchExportData = async () => {
-    console.log("✅ fetchExportData called, type:", appliedReportType);
-
     let raw = [];
     if (tableRef.current && tableRef.current.getSortedData) {
       raw = tableRef.current.getSortedData();
@@ -257,9 +471,12 @@ const RegisterReport = ({ type }) => {
       const toD = toRef.current?.value;
 
       if (fromD && toD) conditions.push(`tsp.inv_date BETWEEN '${fromD}' AND '${toD}'`);
-      if (selectedParty?.value) conditions.push(`pm.display_name = '${selectedParty.value.replace(/'/g, "''")}'`);
-      if (selectedProduct?.value) conditions.push(`prod.product_name = '${selectedProduct.value.replace(/'/g, "''")}'`);
-      if (invoiceNo) conditions.push(`tsp.inv_no = '${invoiceNo.replace(/'/g, "''")}'`);
+      const partyClause = sqlEqualsOrIn("pm.display_name", selectedParty);
+      const productClause = sqlEqualsOrIn("prod.product_name", selectedProduct);
+      const invoiceClause = sqlEqualsOrIn("tsp.inv_no", invoiceNo);
+      if (partyClause) conditions.push(partyClause);
+      if (productClause) conditions.push(productClause);
+      if (invoiceClause) conditions.push(invoiceClause);
 
       const where = conditions.length ? conditions.join(" AND ") : "1=1";
 
@@ -274,178 +491,185 @@ const RegisterReport = ({ type }) => {
       raw = Array.isArray(response) ? response : response?.data || [];
     }
 
-    const normalized = normalizeData(raw);
-
     if (appliedReportType === "transaction") {
-      console.log("✅ transaction branch entered, rows:", normalized.length);
-      console.log("first item raw:", raw[0]);
-      console.log("first item normalized:", normalized[0]);
-      const groupedRows = [];
-      const invoiceGroups = new Map();
+      const lines = (raw || [])
+        .filter((item) => item.productName || item.ProductName || item.product_name || item.item_name || item.itemName)
+        .map(mapTransactionLine);
 
-      normalized.forEach(item => {
-        if (!invoiceGroups.has(item.invNo)) {
-          invoiceGroups.set(item.invNo, {
-            invDate: item.invDate,
-            invNo: item.invNo,
-            invType: item.invType,
-            customerName: item.customerName,
+      const groupedRows = [];
+      let current = null;
+
+      lines.forEach((line) => {
+        if (!current || current.invNo !== line.invNo) {
+          current = {
+            invDate: formatDisplayDate(line.invDate, 2),
+            invNo: line.invNo,
+            partyName: line.partyName,
             qty: 0,
             cogsSum: 0,
-            taxableAmount: 0,
-            taxAmount: 0,
-            totalAmount: 0,
-            finalAmount: item.finalAmount, // Take from first record
-            items: []
-          });
+            itemTaxableAmount: 0,
+            itemIgstAmount: 0,
+            itemCgstAmount: 0,
+            itemSgstAmount: 0,
+            itemTaxAmount: 0,
+            itemTotalAmount: 0,
+            items: [],
+          };
+          groupedRows.push(current);
         }
-        const group = invoiceGroups.get(item.invNo);
-        group.items.push(item);
-        group.qty += item.qty;
-        group.cogsSum += (item.cogs * item.qty);
-        group.taxableAmount += item.taxableAmount;
-        group.taxAmount += item.taxAmount;
-        group.totalAmount += item.totalAmount;
+
+        current.items.push(line);
+        current.qty += line.qty;
+        current.cogsSum += line.unitCogs * line.qty;
+        current.itemTaxableAmount += line.itemTaxableAmount;
+        current.itemIgstAmount += line.itemIgstAmount;
+        current.itemCgstAmount += line.itemCgstAmount;
+        current.itemSgstAmount += line.itemSgstAmount;
+        current.itemTaxAmount += line.itemTaxAmount;
+        current.itemTotalAmount += line.itemTotalAmount;
       });
 
-      invoiceGroups.forEach(group => {
-        const avgCogs = group.qty ? group.cogsSum / group.qty : 0;
-        const avgRate = group.qty ? group.taxableAmount / group.qty : 0;
-
-        // Add Header Row
-        groupedRows.push({
+      const excelRows = [];
+      groupedRows.forEach((group) => {
+        excelRows.push({
           invDate: group.invDate,
           invNo: group.invNo,
-          invType: group.invType,
-          customerName: group.customerName,
-          itemName: "",
-          qty: group.qty,
-          cogs: Number((group.qty ? group.cogsSum / group.qty : 0).toFixed(2)),
-          rate: Number((group.qty ? group.taxableAmount / group.qty : 0).toFixed(2)),
-          taxableAmount: Number(group.taxableAmount.toFixed(2)),
-          taxAmount: group.taxAmount,
-          totalAmount: group.totalAmount,
-          finalAmount: group.finalAmount,
+          partyName: group.partyName,
+          qty: roundTo(group.qty),
+          unitCogs: roundTo(group.qty ? group.cogsSum / group.qty : 0),
+          rate: roundTo(group.qty ? group.itemTaxableAmount / group.qty : 0),
+          itemTaxableAmount: roundTo(group.itemTaxableAmount),
+          itemIgstAmount: roundTo(group.itemIgstAmount),
+          itemCgstAmount: roundTo(group.itemCgstAmount),
+          itemSgstAmount: roundTo(group.itemSgstAmount),
+          itemTaxAmount: roundTo(group.itemTaxAmount),
+          itemTotalAmount: roundTo(group.itemTotalAmount),
           _style: {
             fill: { fgColor: { rgb: "F8F9FA" } },
             font: { bold: true },
-            border: { bottom: { style: "thin", color: { rgb: "CCCCCC" } } }
-          }
+            border: { bottom: { style: "thin", color: { rgb: "CCCCCC" } } },
+          },
         });
 
-        // Add Item Rows
-        group.items.forEach(it => {
-          groupedRows.push({
-            ...it,
+        group.items.forEach((line) => {
+          excelRows.push({
             invDate: "",
             invNo: "",
-            invType: "",
-            customerName: "",
-            _cellStyles: {
-              rate: (it.rate < it.cogs) ? { 
-                font: { color: { rgb: "FF0000" }, bold: true },
-                fill: { fgColor: { rgb: "F8D7DA" } } 
-              } : {}
-            }
+            partyName: line.productName,
+            qty: line.qty,
+            unitCogs: line.unitCogs,
+            rate: line.rate,
+            itemTaxableAmount: line.itemTaxableAmount,
+            itemIgstAmount: line.itemIgstAmount,
+            itemCgstAmount: line.itemCgstAmount,
+            itemSgstAmount: line.itemSgstAmount,
+            itemTaxAmount: line.itemTaxAmount,
+            itemTotalAmount: line.itemTotalAmount,
+            _cellStyles: isSale && line.rate < line.unitCogs
+              ? {
+                rate: {
+                  font: { color: { rgb: "FF0000" }, bold: true },
+                  fill: { fgColor: { rgb: "F8D7DA" } },
+                },
+              }
+              : {},
           });
         });
       });
 
-      // Add Overall Total Row
-      const overall = normalized.reduce((acc, it) => {
-        acc.qty += it.qty;
-        acc.cogs += (it.cogs * it.qty);
-        acc.taxableAmount += it.taxableAmount;
-        acc.taxAmount += it.taxAmount;
-        acc.totalAmount += it.totalAmount;
-        acc.finalAmount += it.finalAmount;
+      const overall = lines.reduce((acc, line) => {
+        acc.qty += line.qty;
+        acc.cogsSum += line.unitCogs * line.qty;
+        acc.itemTaxableAmount += line.itemTaxableAmount;
+        acc.itemIgstAmount += line.itemIgstAmount;
+        acc.itemCgstAmount += line.itemCgstAmount;
+        acc.itemSgstAmount += line.itemSgstAmount;
+        acc.itemTaxAmount += line.itemTaxAmount;
+        acc.itemTotalAmount += line.itemTotalAmount;
         return acc;
-      }, { qty: 0, cogs: 0, taxableAmount: 0, taxAmount: 0, totalAmount: 0, finalAmount: 0 });
-
-      groupedRows.push({
-        invDate: "Overall Total",
-        invNo: "",
-        invType: "",
-        customerName: "",
-        itemName: "",
-        qty: overall.qty,
-        cogs: Number((overall.qty ? overall.cogs / overall.qty : 0).toFixed(2)),
-        rate: Number((overall.qty ? overall.taxableAmount / overall.qty : 0).toFixed(2)),
-        taxableAmount: Number(overall.taxableAmount.toFixed(2)),
-        taxAmount: overall.taxAmount,
-        totalAmount: overall.totalAmount,
-        finalAmount: overall.finalAmount,
-        _style: {
-          fill: { fgColor: { rgb: "E8E8E8" } },
-          font: { bold: true }
-        }
+      }, {
+        qty: 0, cogsSum: 0, itemTaxableAmount: 0, itemIgstAmount: 0,
+        itemCgstAmount: 0, itemSgstAmount: 0, itemTaxAmount: 0, itemTotalAmount: 0,
       });
 
-      return groupedRows;
+      excelRows.push({
+        invDate: "Overall Total",
+        qty: roundTo(overall.qty),
+        unitCogs: roundTo(overall.qty ? overall.cogsSum / overall.qty : 0),
+        rate: roundTo(overall.qty ? overall.itemTaxableAmount / overall.qty : 0),
+        itemTaxableAmount: roundTo(overall.itemTaxableAmount),
+        itemIgstAmount: roundTo(overall.itemIgstAmount),
+        itemCgstAmount: roundTo(overall.itemCgstAmount),
+        itemSgstAmount: roundTo(overall.itemSgstAmount),
+        itemTaxAmount: roundTo(overall.itemTaxAmount),
+        itemTotalAmount: roundTo(overall.itemTotalAmount),
+        _style: TOTAL_ROW_STYLE,
+      });
+
+      return excelRows;
     }
-
-    // Standard Overall Total calculation for all other report types
-    const totals = normalized.reduce((acc, it) => {
-      acc.qty += Number(it.qty || it.totalQty || 0);
-      acc.cogsSum += (Number(it.cogs || 0) * Number(it.qty || it.totalQty || 0));
-      acc.taxableAmount += Number(it.taxableAmount || 0);
-      acc.igst += Number(it.igst || 0);
-      acc.cgst += Number(it.cgst || 0);
-      acc.sgst += Number(it.sgst || 0);
-      acc.taxAmount += Number(it.taxAmount || 0);
-      acc.totalAmount += Number(it.totalAmount || 0);
-      acc.expDiscount += Number(it.expDiscount || 0);
-      acc.roundOff += Number(it.roundOff || 0);
-      acc.finalAmount += Number(it.finalAmount || 0);
-      acc.addAmount += Number(it.addAmount || 0);
-      return acc;
-    }, {
-      qty: 0, cogsSum: 0, taxableAmount: 0, igst: 0, cgst: 0, sgst: 0,
-      taxAmount: 0, totalAmount: 0, expDiscount: 0, roundOff: 0, finalAmount: 0, addAmount: 0
-    });
-
-    const totalRow = {
-      invDate: "Overall Total",
-      customerName: "Overall Total",
-      itemName: "Overall Total",
-      invType: "",
-      invNo: "",
-      totalQty: totals.qty,
-      qty: totals.qty,
-      cogs: Number((totals.qty ? totals.cogsSum / totals.qty : 0).toFixed(2)),
-      avgPrice: Number((totals.qty ? totals.taxableAmount / totals.qty : 0).toFixed(2)),
-      rate: Number((totals.qty ? totals.taxableAmount / totals.qty : 0).toFixed(2)),
-      taxableAmount: Number(totals.taxableAmount.toFixed(2)),
-      igst: Number(totals.igst.toFixed(2)),
-      cgst: Number(totals.cgst.toFixed(2)),
-      sgst: Number(totals.sgst.toFixed(2)),
-      taxAmount: Number(totals.taxAmount.toFixed(2)),
-      totalAmount: Number(totals.totalAmount.toFixed(2)),
-      expDiscount: Number(totals.expDiscount.toFixed(2)),
-      roundOff: Number(totals.roundOff.toFixed(2)),
-      finalAmount: Number(totals.finalAmount.toFixed(2)),
-      addAmount: Number(totals.addAmount.toFixed(2)),
-      _style: { font: { bold: true }, fill: { fgColor: { rgb: "E8E8E8" } } }
-    };
 
     if (appliedReportType === "item") {
-      const itemData = normalized.map(it => ({
-        ...it,
-        _cellStyles: (invTypeValue === "Sales" && it.rate < it.cogs) ? {
-          rate: {
-            font: { color: { rgb: "FF0000" }, bold: true },
-            fill: { fgColor: { rgb: "F8D7DA" } }
-          },
-          avgPrice: {
-            font: { color: { rgb: "FF0000" }, bold: true },
-            fill: { fgColor: { rgb: "F8D7DA" } }
-          }
-        } : {}
-      }));
-      return [...itemData, totalRow];
+      const itemData = (raw || []).map((item) => {
+        const row = mapItemRow(item);
+        return {
+          ...row,
+          _cellStyles: isSale && row.unitCogs > row.avgPrice
+            ? {
+              avgPrice: {
+                font: { color: { rgb: "FF0000" }, bold: true },
+                fill: { fgColor: { rgb: "F8D7DA" } },
+              },
+            }
+            : {},
+        };
+      });
+
+      const sums = itemData.reduce((acc, row) => {
+        acc.qty += row.qty;
+        acc.cogsSum += row.unitCogs * row.qty;
+        acc.taxableAmount += row.taxableAmount;
+        acc.igstAmount += row.igstAmount;
+        acc.cgstAmount += row.cgstAmount;
+        acc.sgstAmount += row.sgstAmount;
+        acc.taxAmount += row.taxAmount;
+        acc.totalAmount += row.totalAmount;
+        acc.addAmount += row.addAmount;
+        return acc;
+      }, {
+        qty: 0, cogsSum: 0, taxableAmount: 0, igstAmount: 0, cgstAmount: 0, sgstAmount: 0,
+        taxAmount: 0, totalAmount: 0, addAmount: 0,
+      });
+
+      itemData.push({
+        productName: "Overall Total",
+        qty: roundTo(sums.qty),
+        unitCogs: roundTo(sums.qty ? sums.cogsSum / sums.qty : 0),
+        avgPrice: roundTo(sums.qty ? sums.taxableAmount / sums.qty : 0),
+        taxableAmount: roundTo(sums.taxableAmount),
+        igstAmount: roundTo(sums.igstAmount),
+        cgstAmount: roundTo(sums.cgstAmount),
+        sgstAmount: roundTo(sums.sgstAmount),
+        taxAmount: roundTo(sums.taxAmount),
+        totalAmount: roundTo(sums.totalAmount),
+        addPrice: roundTo(sums.qty ? sums.addAmount / sums.qty : 0),
+        addAmount: roundTo(sums.addAmount),
+        _style: TOTAL_ROW_STYLE,
+      });
+
+      return itemData;
     }
 
-    return [...normalized, totalRow];
+    const qtyDecimals = appliedReportType === "inv" ? 0 : 2;
+    const dateYearDigits = appliedReportType === "date" ? 4 : 2;
+    const rows = (raw || []).map((item) => mapSummaryRow(item, { dateYearDigits, qtyDecimals }));
+    const labelKey = appliedReportType === "party"
+      ? "partyName"
+      : appliedReportType === "month"
+        ? "invNo"
+        : "invDate";
+
+    return [...rows, buildSummaryTotal(rows, labelKey, qtyDecimals)];
   };
 
   return (
@@ -508,42 +732,57 @@ const RegisterReport = ({ type }) => {
                   <Col md={2}>
                     <Label>Customer</Label>
                     <Select
+                      isMulti
+                      closeMenuOnSelect={false}
                       value={selectedParty}
-                      onChange={setSelectedParty}
+                      onChange={(value) => setSelectedParty(value || [])}
                       options={partyOptions}
                       isClearable
                       placeholder="Select..."
                       menuPlacement="auto" // or "top"
                       menuPortalTarget={document.body}
                       menuPosition="fixed"
-                      styles={{
-                        menuPortal: base => ({ ...base, zIndex: 9999 })
-                      }}
+
+                       hideSelectedOptions={false}
+                      components={{ Option: CheckboxOption }}                                   
+                      styles={multiFilterSelectStyles}
                     />
                   </Col>
                   <Col md={2}>
                     <Label>Product</Label>
                     <Select
+                      isMulti
+                      closeMenuOnSelect={false}
                       value={selectedProduct}
-                      onChange={setSelectedProduct}
+                      onChange={(value) => setSelectedProduct(value || [])}
                       options={productOptions}
                       isClearable
                       placeholder="Select..."
                       menuPlacement="auto"   // opens up/down automatically
                       menuPortalTarget={document.body}  // renders outside container
                       menuPosition="fixed"
-                      styles={{
-                        menuPortal: (base) => ({ ...base, zIndex: 9999 })
-                      }}
+                      styles={multiFilterSelectStyles}
+
+                      hideSelectedOptions={false}
+                      components={{ Option: CheckboxOption }}   
                     />
                   </Col>
                   <Col md={2}>
                     <Label>Invoice No</Label>
-                    <Input
-                      type="text"
+                    <Select
+                      isMulti
+                      closeMenuOnSelect={false}
                       value={invoiceNo}
-                      onChange={(e) => setInvoiceNo(e.target.value)}
-                      placeholder="Invoice #"
+                      onChange={(value) => setInvoiceNo(value || [])}
+                      options={invoiceOptions}
+                      isClearable
+                      placeholder="Select..."
+                      menuPlacement="auto"
+                      menuPortalTarget={document.body}
+                      menuPosition="fixed"
+                      styles={multiFilterSelectStyles}
+                      hideSelectedOptions={false}
+                      components={{ Option: CheckboxOption }}   
                     />
                   </Col>
                 </Row>

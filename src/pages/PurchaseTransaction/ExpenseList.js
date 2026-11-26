@@ -6,6 +6,8 @@ import BreadCrumb from "../../Components/Common/BreadCrumb";
 import TableContainer from "../../Components/Common/TableContainer";
 import DeleteModal from "../../Components/Common/DeleteModal";
 import ExportButton from "../../Components/Common/ExportButton";
+import { formatToFourDecimals,parseDecimal, parseQuantity } from "../../utils/numberUtils";
+
 import Loader from "../../Components/Common/Loader";
 import { toast, ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -296,7 +298,7 @@ const ExpenseList = () => {
       { label: "Debit Account", accessor: "drAccountName" },
       { label: "Credit Account", accessor: "crAccountName" },
       { label: "Type", accessor: "vType" },
-      { label: "Amount", accessor: "amount" },
+      { label: "Amount", accessor: "amount" , numFmt: "0.00"},
     ],
     [],
   );
@@ -322,9 +324,7 @@ const ExpenseList = () => {
         drAccountName: row.drAccountName || row.DrAccountName || "-",
         crAccountName: row.crAccountName || row.CrAccountName || "-",
         vType: vType,
-        amount: Number(row.amount || row.Amount || 0).toLocaleString("en-IN", {
-          minimumFractionDigits: 2,
-        }),
+        amount: parseDecimal(row.amount || row.Amount || 0),
       };
     });
   }, [visibleRows, expenses]);

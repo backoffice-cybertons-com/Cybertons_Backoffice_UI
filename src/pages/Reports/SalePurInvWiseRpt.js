@@ -18,6 +18,7 @@ import ExportButton from "../../Components/Common/ExportButton";
 import CommonTable from "../../Components/Common/CommonTable";    // ← new
 import "../../Components/Common/CommonTable.css";                 // ← new
 import HeaderForAllRpt from "../../Components/Common/HeaderForAllRpt";
+import { sqlEqualsOrIn } from "./registerFilterSql";
 import FooterForAllRpt from "../../Components/Common/FooterForAllRpt";
 
 /* ── helpers ───────────────────────────────────────────────── */
@@ -216,20 +217,19 @@ const SalePurInvWiseRpt = ({
     try {
       const activeFromDate = showFilters ? fromRef.current?.value : (globalFilters?.fromDate || fromDate);
       const activeToDate = showFilters ? toRef.current?.value : (globalFilters?.toDate || toDate);
-      const activeCustomer = showFilters ? customerName : (globalFilters?.selectedParty?.value || "");
-      const activeProduct = showFilters ? productName : (globalFilters?.selectedProduct?.value || "");
+      const activeCustomer = showFilters ? customerName : (globalFilters?.selectedParty || "");
+      const activeProduct = showFilters ? productName : (globalFilters?.selectedProduct || "");
       const activeInvoice = showFilters ? invoiceNo : (globalFilters?.invoiceNo || "");
 
-      const escapeSql = (s) => (s ? s.replace(/'/g, "''") : "");
       const conditions = [];
       if (activeFromDate && activeToDate)
         conditions.push(`tsp.inv_date BETWEEN '${activeFromDate}' AND '${activeToDate}'`);
-      if (activeCustomer)
-        conditions.push(`pm.display_name = '${escapeSql(activeCustomer)}'`);
-      if (activeProduct)
-        conditions.push(`prod.product_name = '${escapeSql(activeProduct)}'`);
-      if (activeInvoice)
-        conditions.push(`tsp.inv_no = '${escapeSql(activeInvoice)}'`);
+      const partyClause = sqlEqualsOrIn("pm.display_name", activeCustomer);
+      const productClause = sqlEqualsOrIn("prod.product_name", activeProduct);
+      const invoiceClause = sqlEqualsOrIn("tsp.inv_no", activeInvoice);
+      if (partyClause) conditions.push(partyClause);
+      if (productClause) conditions.push(productClause);
+      if (invoiceClause) conditions.push(invoiceClause);
 
       const whereClause = conditions.length > 0 ? conditions.join(" AND ") : "1=1";
       const currentInvType = forcedInvType || invType;

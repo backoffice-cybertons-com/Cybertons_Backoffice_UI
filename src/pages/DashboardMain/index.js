@@ -13,6 +13,7 @@ import Widgets from "./Widgets";
 import SalesTrendChart from "./SalesTrendChart";
 import BarLineChart from "./BarLineChart";
 import TopClients from "./TopClients";
+import CashBankSummay from "./CashBankSummay";
 import ExpenseBreakdownDonut from "./ExpenseBreakdownDonut";
 import InvoiceStatusList from "./InvoiceStatusList";
 import ZoneWiseBarChart from "./ZoneWiseBarChart";
@@ -396,6 +397,16 @@ const DashboardMain = () => {
               onLimitChange={setTopLimit}
               loading={loading && !isIndependentUpdate}
             />
+
+          <CashBankSummay
+              topClientsData={dashboardData?.cash_bank_group_summary || []}
+              topLimit={topLimit}
+              onLimitChange={setTopLimit}
+              periodLabel={getPeriodLabel()}
+              loading={loading && !isIndependentUpdate}
+            />
+
+            
             <ExpenseBreakdownDonut
               expenseData={dashboardData?.expense_breakdown}
               totalQtySold={

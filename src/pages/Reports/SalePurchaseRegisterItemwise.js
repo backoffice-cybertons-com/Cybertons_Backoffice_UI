@@ -9,6 +9,7 @@ import CommonTable from "../../Components/Common/CommonTable";
 import "../../Components/Common/CommonTable.css";
 import HeaderForAllRpt from "../../Components/Common/HeaderForAllRpt";
 import FooterForAllRpt from "../../Components/Common/FooterForAllRpt";
+import { sqlEqualsOrIn } from "./registerFilterSql";
 
 /* ── helpers ──────────────────────────────────────────────── */
 const formatDate = (d) => d ? new Date(d).toISOString().split('T')[0] : null;
@@ -141,9 +142,12 @@ const SalePurchaseRegisterItemwise = ({
 
             const conditions = [];
             if (activeFromDate && activeToDate) conditions.push(`tsp.inv_date BETWEEN '${activeFromDate}' AND '${activeToDate}'`);
-            if (activeParty?.value) conditions.push(`pm.display_name = '${activeParty.value}'`);
-            if (activeProduct?.value) conditions.push(`prod.product_name = '${activeProduct.value}'`);
-            if (activeInvoice) conditions.push(`tsp.inv_no = '${activeInvoice}'`);
+            const partyClause = sqlEqualsOrIn("pm.display_name", activeParty);
+            const productClause = sqlEqualsOrIn("prod.product_name", activeProduct);
+            const invoiceClause = sqlEqualsOrIn("tsp.inv_no", activeInvoice);
+            if (partyClause) conditions.push(partyClause);
+            if (productClause) conditions.push(productClause);
+            if (invoiceClause) conditions.push(invoiceClause);
 
             const where = conditions.length ? conditions.join(" AND ") : "1=1";
 

@@ -12,6 +12,7 @@ import CommonTable from "../../Components/Common/CommonTable";
 import "../../Components/Common/CommonTable.css";
 import HeaderForAllRpt from "../../Components/Common/HeaderForAllRpt";
 import FooterForAllRpt from "../../Components/Common/FooterForAllRpt";
+import { sqlEqualsOrIn } from "./registerFilterSql";
 
 /* ── helpers ──────────────────────────────────────────────── */
 const formatDateForApi = (date) => {
@@ -162,12 +163,14 @@ const SalePurchaseRegisterMonthwise = ({
             const fromDate = showFilters ? fromRef.current?.value : (globalFilters?.fromDate || fromDate);
             const toDate = showFilters ? toRef.current?.value : (globalFilters?.toDate || toDate);
 
-            const escapeSql = (s) => (s ? s.toString().replace(/'/g, "''") : "");
             const conditions = [];
             if (fromDate && toDate) conditions.push(`tsp.inv_date BETWEEN '${fromDate}' AND '${toDate}'`);
-            if (activeParty?.value) conditions.push(`pm.display_name = '${escapeSql(activeParty.value)}'`);
-            if (activeProduct?.value) conditions.push(`prod.product_name = '${escapeSql(activeProduct.value)}'`);
-            if (activeInvoice) conditions.push(`tsp.inv_no = '${escapeSql(activeInvoice)}'`);
+            const partyClause = sqlEqualsOrIn("pm.display_name", activeParty);
+            const productClause = sqlEqualsOrIn("prod.product_name", activeProduct);
+            const invoiceClause = sqlEqualsOrIn("tsp.inv_no", activeInvoice);
+            if (partyClause) conditions.push(partyClause);
+            if (productClause) conditions.push(productClause);
+            if (invoiceClause) conditions.push(invoiceClause);
 
             const whereClause = conditions.length ? conditions.join(" AND ") : "1=1";
             const currentInvType = forcedInvType || invType;

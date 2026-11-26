@@ -29,7 +29,7 @@ import Loader from "../../Components/Common/Loader";
 import { toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
 import { createSelector } from "reselect";
-import { formatToFourDecimals } from "../../utils/numberUtils";
+import { formatToFourDecimals, parseDecimal, parseQuantity } from "../../utils/numberUtils";
 import { isAdminUser } from "../../utils/isAdminUser";
 import { isOtherSaleRecord } from "./OtherSaleCreate";
 
@@ -296,7 +296,7 @@ const SalesTransactionList = () => {
                     const val = formatToFourDecimals(row.getValue(columnId));
                     return String(val).toLowerCase().includes(String(filterValue).toLowerCase());
                 },
-                cell: (cell) => formatToFourDecimals(cell.getValue()),
+                cell: (cell) => parseQuantity(cell.getValue()),
             },
             {
                 header: "Grand Total",
@@ -319,7 +319,7 @@ const SalesTransactionList = () => {
         { label: "Customer", accessor: "customerName" },
         { label: "Type", accessor: "invType" },
         { label: "Total Quantity", accessor: "totalQuantity" },
-        { label: "Grand Total", accessor: "grandTotal" },
+        { label: "Grand Total", accessor: "grandTotal", numFmt: "0.00" },
     ]), []);
 
     const exportRows = useMemo(() => {
@@ -332,8 +332,8 @@ const SalesTransactionList = () => {
                 invDate: row.invDate ? handleValidDate(row.invDate) : "",
                 customerName: customer ? customer.name : String(partyId || ""),
                 invType: row.invType || "",
-                totalQuantity: formatToFourDecimals(row.totalQuantity),
-                grandTotal: Number(row.grandTotal || 0).toFixed(2),
+                totalQuantity: parseQuantity(row.totalQuantity),
+                grandTotal: parseDecimal(row.grandTotal),
             };
         });
     }, [visibleRows, SalesTransactions, vendors]);

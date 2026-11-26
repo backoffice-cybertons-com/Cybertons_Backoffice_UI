@@ -9,7 +9,8 @@ const normalizeColumns = (columns, sampleRow) => {
         return columns.map(col => ({
             header: col.label || col.name || col.header || col.accessor || 'Column',
             accessor: col.accessor || col.field || col.key || col.name,
-            style: col.style || null
+            style: col.style || null,
+            numFmt: col.numFmt || null
         })).filter(c => !!c.accessor);
     }
 
@@ -146,7 +147,9 @@ export const exportToExcel = ({
                 ? { ...(row?._style || col.style || {}), ...row._cellStyles[col.accessor] }
                 : (row?._style || col.style);
                 
-            return prepareCell(rawValue, cellStyle);
+            const cell = prepareCell(rawValue, cellStyle);
+            if (cell.t === "n" && col.numFmt) cell.z = col.numFmt;
+            return cell;
         });
         aoa.push(rowArr);
     });

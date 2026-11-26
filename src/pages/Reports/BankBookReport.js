@@ -194,20 +194,36 @@ const BankBookReport = () => {
               </Col>
               <Col xxl={2} lg={3} md={4} className="d-flex gap-2">
                 <Button
-                  color="success"
-                  outline
+                  color="link"
+                  size="sm"
+                  className="border-0 shadow-none text-success d-inline-flex align-items-center justify-content-center p-0 text-decoration-none"
+                  style={{
+                    fontSize: '2rem',
+                    height: '40px',
+                    width: '40px',
+                    background: 'transparent',
+                  }}
                   onClick={handleExcel}
                   disabled={!reportData?.length}
                 >
-                  Export
+                  <i className="ri-file-excel-2-fill align-bottom" />
+
                 </Button>
                 <Button
-                  color="secondary"
-                  outline
+                  color="link"
+                  size="sm"
+                  className="border-0 shadow-none text-primary d-inline-flex align-items-center justify-content-center p-0 text-decoration-none"
+                  style={{
+                    fontSize: '2rem',
+                    height: '40px',
+                    width: '40px',
+                    background: 'transparent',
+                  }}
                   onClick={handlePrint}
                   disabled={!reportData?.length}
                 >
-                  Print
+                  <i className="ri-printer-line" />
+
                 </Button>
               </Col>
             </Row>

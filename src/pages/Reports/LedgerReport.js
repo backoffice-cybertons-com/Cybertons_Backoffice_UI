@@ -216,6 +216,8 @@ const LedgerReport = () => {
           fromDate: from,
           toDate: to,
         });
+        debugger;
+        console.log(response);
         setReportData({ type: mode, ...response });
       } else {
         const raw = await getLedgerSummaryDatewise(
@@ -225,6 +227,7 @@ const LedgerReport = () => {
           to,
         );
         const rows = Array.isArray(raw) ? raw : raw?.data || [];
+        console.log(rows);
         setReportData({ type: mode, rows: rows });
       }
     } catch (err) {
@@ -427,6 +430,7 @@ const LedgerReport = () => {
     num: {
       font: { sz: 9 },
       alignment: { horizontal: "right" },
+      numFmt: "#,##,##0.00",
       border: {
         top: { style: "hair" },
         bottom: { style: "hair" },
@@ -442,12 +446,14 @@ const LedgerReport = () => {
     totalDr: {
       font: { bold: true, sz: 11, color: { rgb: "198754" } },
       alignment: { horizontal: "right" },
+      numFmt: "#,##,##0.00",
       fill: { fgColor: { rgb: "F8F9FA" } },
       border: { top: { style: "thin" } },
     },
     totalCr: {
       font: { bold: true, sz: 11, color: { rgb: "DC3545" } },
       alignment: { horizontal: "right" },
+      numFmt: "#,##,##0.00",
       fill: { fgColor: { rgb: "F8F9FA" } },
       border: { top: { style: "thin" } },
     },
@@ -458,6 +464,13 @@ const LedgerReport = () => {
   };
 
   const c = (v, s) => ({ v: v === 0 ? "0.00" : v || "", s: s || S.cell });
+
+  // Amount cells stay numeric so Excel SUM / formulas work. Display uses Indian grouping.
+  const money = (value, s) => {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return c("", s || S.num);
+    return { v: n, t: "n", s: s || S.num };
+  };
 
   const handleExcelExport = () => {
     if (!reportData) return;
@@ -495,13 +508,13 @@ const LedgerReport = () => {
       const drList = isDetailed
         ? reportData.entries?.filter((e) => e.debit !== 0)
         : [summaryData.openingRow, ...summaryData.dataRows].filter(
-            (e) => e && e.resDebit > 0,
-          );
+          (e) => e && e.resDebit > 0,
+        );
       const crList = isDetailed
         ? reportData.entries?.filter((e) => e.credit !== 0)
         : [summaryData.openingRow, ...summaryData.dataRows].filter(
-            (e) => e && e.resCredit > 0,
-          );
+          (e) => e && e.resCredit > 0,
+        );
 
       const headerRowIdx = rows.length;
       rows.push([
@@ -544,14 +557,28 @@ const LedgerReport = () => {
           c(d ? fmtDate(isDetailed ? d.jvDate : d.resDate) : ""),
           c(d ? (isDetailed ? d.vType : d.resParticular || "Summary") : ""),
           c(d ? (isDetailed ? d.vCode : "") : ""),
-          c(d ? (isDetailed ? d.description : "") : ""),
-          c(d ? fmtMoney(isDetailed ? d.debit : d.resDebit) : "", S.num),
+          // c(d ? (isDetailed ? d.description : "") : ""),
+          c(
+            d
+              ? (isDetailed
+                  ? `${d.description || ""}${d.invDescription ? `\n(${d.invDescription})` : ""}`
+                  : "")
+              : ""
+          ),
+          d ? money(isDetailed ? d.debit : d.resDebit, S.num) : c("", S.num),
           "",
           c(c_ ? fmtDate(isDetailed ? c_.jvDate : c_.resDate) : ""),
           c(c_ ? (isDetailed ? c_.vType : c_.resParticular || "Summary") : ""),
           c(c_ ? (isDetailed ? c_.vCode : "") : ""),
-          c(c_ ? (isDetailed ? c_.description : "") : ""),
-          c(c_ ? fmtMoney(isDetailed ? c_.credit : c_.resCredit) : "", S.num),
+          // c(c_ ? (isDetailed ? c_.description : "") : ""),
+          c(
+            c_
+              ? (isDetailed
+                  ? `${c_.description || ""}${c_.invDescription ? `\n${c_.invDescription}` : ""}`
+                  : "")
+              : ""
+          ),
+          c_ ? money(isDetailed ? c_.credit : c_.resCredit, S.num) : c("", S.num),
         ]);
       }
       rows.push([]);
@@ -560,13 +587,13 @@ const LedgerReport = () => {
         "",
         "",
         "",
-        c(fmtMoney(totals.dr), S.totalDr),
+        money(totals.dr, S.totalDr),
         "",
         c("TOTAL CREDIT", S.totalLabel),
         "",
         "",
         "",
-        c(fmtMoney(totals.cr), S.totalCr),
+        money(totals.cr, S.totalCr),
       ]);
 
       // [MODIFIED 2026-05-07] Move Closing Balance to appear under Total Credit side in Excel export
@@ -601,9 +628,14 @@ const LedgerReport = () => {
           c(fmtDate(isDetailed ? e.jvDate : e.resDate)),
           c(isDetailed ? e.vType : e.resParticular || "Summary"),
           c(isDetailed ? e.vCode : ""),
-          c(isDetailed ? e.description : ""),
-          c(fmtMoney(isDetailed ? e.debit : e.resDebit), S.num),
-          c(fmtMoney(isDetailed ? e.credit : e.resCredit), S.num),
+          // c(isDetailed ? e.description : ""),
+          c(
+            isDetailed
+              ? `${e.description || ""}${e.invDescription ? `\n(${e.invDescription})` : ""}`
+              : ""
+          ),
+          money(isDetailed ? e.debit : e.resDebit, S.num),
+          money(isDetailed ? e.credit : e.resCredit, S.num),
           c(balanceLabel(isDetailed ? e.balance : e.resBalance), S.num),
         ]);
       });
@@ -613,8 +645,8 @@ const LedgerReport = () => {
         "",
         "",
         "",
-        c(fmtMoney(totals.dr), S.totalDr),
-        c(fmtMoney(totals.cr), S.totalCr),
+        money(totals.dr, S.totalDr),
+        money(totals.cr, S.totalCr),
         c(balanceLabel(totals.closing), S.num),
       ]);
     }
@@ -623,27 +655,27 @@ const LedgerReport = () => {
     ws["!merges"] = merges;
     ws["!cols"] = isSplit
       ? [
-          { wch: 11.82 },
-          { wch: 12 },
-          { wch: 8 },
-          { wch: 45 },
-          { wch: 12 },
-          { wch: 4 },
-          { wch: 11.82 },
-          { wch: 12 },
-          { wch: 8 },
-          { wch: 45 },
-          { wch: 12 },
-        ]
+        { wch: 11.82 },
+        { wch: 12 },
+        { wch: 8 },
+        { wch: 45 },
+        { wch: 12 },
+        { wch: 4 },
+        { wch: 11.82 },
+        { wch: 12 },
+        { wch: 8 },
+        { wch: 45 },
+        { wch: 12 },
+      ]
       : [
-          { wch: 11.82 },
-          { wch: 15 },
-          { wch: 10 },
-          { wch: 45 },
-          { wch: 14 },
-          { wch: 14 },
-          { wch: 18 },
-        ];
+        { wch: 11.82 },
+        { wch: 15 },
+        { wch: 10 },
+        { wch: 45 },
+        { wch: 14 },
+        { wch: 14 },
+        { wch: 18 },
+      ];
 
     XLSX.utils.book_append_sheet(wb, ws, "Ledger");
     const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" });
@@ -828,7 +860,7 @@ const LedgerReport = () => {
                     <div className="fw-bold">
                       {balanceLabel(
                         reportData.openingBalance ||
-                          summaryData.openingRow?.resBalance,
+                        summaryData.openingRow?.resBalance,
                       )}
                     </div>
                   </div>
@@ -841,21 +873,32 @@ const LedgerReport = () => {
                     </div>
                   </div>
                   <Button
-                    color="success"
-                    outline
+                    color="link"
                     size="sm"
+                    className="border-0 shadow-none text-success d-inline-flex align-items-center justify-content-center p-0 text-decoration-none"
+                    style={{
+                      fontSize: '2rem',
+                      height: '40px',
+                      width: '40px',
+                      background: 'transparent',
+                    }}
                     onClick={handleExcelExport}
                     title="Download Styled Excel"
                   >
-                    <i className="ri-file-excel-2-line" />
+                    <i className="ri-file-excel-2-fill align-bottom" />
                   </Button>
+
                   <Button
-                    color="secondary"
-                    outline
+                    color="link"
                     size="sm"
-                    onClick={() =>
-                      handlePrint("reportViewContainer", reportType.label)
-                    }
+                    className="border-0 shadow-none text-primary d-inline-flex align-items-center justify-content-center p-0 text-decoration-none"
+                    style={{
+                      fontSize: '2rem',
+                      height: '40px',
+                      width: '40px',
+                      background: 'transparent',
+                    }}
+                    onClick={() => handlePrint("reportViewContainer", reportType.label)}
                     title="Print Report"
                   >
                     <i className="ri-printer-line" />
@@ -887,6 +930,7 @@ const LedgerReport = () => {
                               </tr>
                             </thead>
                             <tbody className="fs-12">
+                              {console.log("debit", splitDetailRows.debit)}
                               {splitDetailRows.debit.map((e, i) => (
                                 <tr key={i}>
                                   <td>{fmtDate(e.jvDate)}</td>
@@ -901,7 +945,15 @@ const LedgerReport = () => {
                                     </Link>
                                   </td>
                                   <td>{e.vCode}</td>
-                                  <td className="text-wrap">{e.description}</td>
+                                  <td className="text-wrap">
+                                    <div>{e.description}</div>
+
+                                    {e.invDescription?.trim() && (
+                                      <small className="text-muted d-block mt-1">
+                                        {e.invDescription}
+                                      </small>
+                                    )}
+                                  </td>
                                   <td className="text-end">
                                     {fmtMoney(e.debit)}
                                   </td>
@@ -931,6 +983,7 @@ const LedgerReport = () => {
                               </tr>
                             </thead>
                             <tbody className="fs-12">
+                              {console.log("credit", splitDetailRows.credit)}
                               {splitDetailRows.credit.map((e, i) => (
                                 <tr key={i}>
                                   <td>{fmtDate(e.jvDate)}</td>
@@ -945,7 +998,15 @@ const LedgerReport = () => {
                                     </Link>
                                   </td>
                                   <td>{e.vCode}</td>
-                                  <td className="text-wrap">{e.description}</td>
+                                  <td className="text-wrap">
+                                    <div>{e.description}</div>
+
+                                    {e.invDescription?.trim() && (
+                                      <small className="text-muted d-block mt-1">
+                                        {e.invDescription}
+                                      </small>
+                                    )}
+                                  </td>
                                   <td className="text-end">
                                     {fmtMoney(e.credit)}
                                   </td>
@@ -985,7 +1046,14 @@ const LedgerReport = () => {
                                 </Link>
                               </td>
                               <td>{e.vCode}</td>
-                              <td className="text-wrap">{e.description}</td>
+                              <td className="text-wrap">{e.description}
+                                {e.invDescription && (
+                                  <small className="text-muted ms-2">
+                                       {e.invDescription}
+                                  </small>
+                                )}
+
+                              </td>
                               <td className="text-end text-success">
                                 {e.debit > 0 ? fmtMoney(e.debit) : "-"}
                               </td>
@@ -1078,7 +1146,7 @@ const LedgerReport = () => {
                                   key={i}
                                   className={
                                     i === 0 &&
-                                    summaryData.openingRow?.resDebit > 0
+                                      summaryData.openingRow?.resDebit > 0
                                       ? "bg-light bg-opacity-50"
                                       : ""
                                   }
@@ -1086,7 +1154,7 @@ const LedgerReport = () => {
                                   <td>{fmtDate(e.resDate)}</td>
                                   <td>
                                     {i === 0 &&
-                                    summaryData.openingRow?.resDebit > 0
+                                      summaryData.openingRow?.resDebit > 0
                                       ? "Opening Balance"
                                       : e.resParticular}
                                   </td>
@@ -1122,7 +1190,7 @@ const LedgerReport = () => {
                                   key={i}
                                   className={
                                     i === 0 &&
-                                    summaryData.openingRow?.resCredit > 0
+                                      summaryData.openingRow?.resCredit > 0
                                       ? "bg-light bg-opacity-50"
                                       : ""
                                   }
@@ -1130,7 +1198,7 @@ const LedgerReport = () => {
                                   <td>{fmtDate(e.resDate)}</td>
                                   <td>
                                     {i === 0 &&
-                                    summaryData.openingRow?.resCredit > 0
+                                      summaryData.openingRow?.resCredit > 0
                                       ? "Opening Balance"
                                       : e.resParticular}
                                   </td>

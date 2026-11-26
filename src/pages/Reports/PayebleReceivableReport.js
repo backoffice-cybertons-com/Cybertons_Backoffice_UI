@@ -11,7 +11,7 @@ import {
   Label,
   Spinner,
 } from "reactstrap";
-import Select from "react-select";
+import Select, { components } from "react-select";
 import { useSelector } from "react-redux";
 import { createSelector } from "reselect";
 import { APIClient } from "../../helpers/api_helper";
@@ -38,7 +38,7 @@ const PayebleReceivableReport = () => {
   const [companyInfo, setCompanyInfo] = useState(null);
 
   const [partys, setPartys] = useState([]);
-  const [selectedParty, setSelectedParty] = useState(null);
+  const [selectedParty, setSelectedParty] = useState([]);
   const [asOfDate, setAsOfDate] = useState(
     new Date().toISOString().split("T")[0],
   );
@@ -51,6 +51,37 @@ const PayebleReceivableReport = () => {
   const [selectedPartyType, setSelectedPartyType] = useState(
     partyTypeOptions[0], // default Customer
   );
+
+  const multiFilterSelectStyles = {
+    menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+    control: (base) => ({
+      ...base,
+      alignItems: "flex-start",
+      minHeight: 38,
+      backgroundColor: "rgba(64, 83, 146, 0.08)",
+    }),
+    valueContainer: (base) => ({
+      ...base,
+      maxHeight: 90,
+      overflowY: "auto",
+    }),
+  };
+
+  const CheckboxOption = (props) => {
+    return (
+      <components.Option {...props}>
+        <div className="d-flex align-items-center gap-2">
+          <input
+            type="checkbox"
+            checked={props.isSelected}
+            readOnly
+            className="form-check-input mt-0"
+          />
+          <span>{props.label}</span>
+        </div>
+      </components.Option>
+    );
+  };
 
   const [generated, setGenerated] = useState(false);
 
@@ -644,13 +675,19 @@ const PayebleReceivableReport = () => {
       const response = await api.get(url.GET_PAYRECRPT_REPORT, {
         params: {
           companyId: companyId,
-          partyId:
-            selectedParty && selectedParty.value > 0
-              ? selectedParty.value
-              : null,
+          // partyId:
+          //   selectedParty && selectedParty.value > 0
+          //     ? selectedParty.value
+          //     : null,
+          partyId: selectedParty?.length
+            ? selectedParty.map(party => party.value)
+            : null,
           pAsOfDate: asOfDate || null,
           partyType: selectedPartyType ? selectedPartyType.value : null,
         },
+        paramsSerializer: {
+          indexes: null
+        }
       });
       const rows = Array.isArray(response) ? response : response?.data || [];
 
@@ -702,29 +739,38 @@ const PayebleReceivableReport = () => {
                         zIndex: 999999,
                       }),
                     }}
+
                   />
                 </Col>
 
                 <Col xs={12} md={6} xl={3}>
                   <Label>Party</Label>
-                  <Select
+                  {/* <Select
                     value={selectedParty}
                     onChange={setSelectedParty}
                     options={partys}
+                    isMulti
                     isClearable
                     placeholder="Select Party..."
                     menuPortalTarget={document.body}
                     menuPosition="fixed"
-                    styles={{
-                      menuPortal: (base) => ({
-                        ...base,
-                        zIndex: 999999,
-                      }),
-                      menu: (base) => ({
-                        ...base,
-                        zIndex: 999999,
-                      }),
-                    }}
+                  
+                    styles={multiFilterSelectStyles}
+
+                  /> */}
+                  <Select
+                    value={selectedParty}
+                    onChange={setSelectedParty}
+                    options={partys}
+                    isMulti
+                    isClearable
+                    closeMenuOnSelect={false}
+                    hideSelectedOptions={false}
+                    components={{ Option: CheckboxOption }}
+                    placeholder="Select Party..."
+                    menuPortalTarget={document.body}
+                    menuPosition="fixed"
+                    styles={multiFilterSelectStyles}
                   />
                 </Col>
 
@@ -836,7 +882,7 @@ const PayebleReceivableReport = () => {
                           totalEntries === 0 ||
                           (rowsPerPage !== "all" &&
                             currentPage >=
-                              Math.ceil(totalEntries / Number(rowsPerPage)))
+                            Math.ceil(totalEntries / Number(rowsPerPage)))
                         }
                         onClick={() => setCurrentPage((prev) => prev + 1)}
                       >
@@ -874,11 +920,10 @@ const PayebleReceivableReport = () => {
                     data={fetchExportData}
                     columns={exportColumns}
                     headerRows={headerRows}
-                    fileName={`Payable_Receivable_Report${
-                      selectedGroupBy && selectedGroupBy.value !== "none"
+                    fileName={`Payable_Receivable_Report${selectedGroupBy && selectedGroupBy.value !== "none"
                         ? `_Grouped_By_${selectedGroupBy.value}`
                         : ""
-                    }`}
+                      }`}
                     iconOnly
                   />
                 </Col>
