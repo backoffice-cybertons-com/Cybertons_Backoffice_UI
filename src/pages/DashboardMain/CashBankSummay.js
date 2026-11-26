@@ -1,24 +1,86 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Card, CardBody, CardHeader, Col, Dropdown, DropdownItem, DropdownMenu, DropdownToggle, Table, Pagination, PaginationItem, PaginationLink } from 'reactstrap';
+import { getCashBankPartyDetails } from '../../helpers/fakebackend_helper';
 
-const CashBankSummay = ({ topClientsData, topLimit, onLimitChange, periodLabel }) => {
+const formatAmount = (value) =>
+    `₹${(Number(value) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+
+const CashBankSummay = ({ topClientsData, topLimit, onLimitChange, periodLabel, companyId, fromDate, toDate }) => {
     const [isDropdownOpen, setDropdownOpen] = useState(false);
     const [isCustomLimit, setIsCustomLimit] = useState(false);
     const [customValue, setCustomValue] = useState(topLimit);
     const [currentPage, setCurrentPage] = useState(1);
+    const [selectedGroup, setSelectedGroup] = useState(null);
+    const [partyRows, setPartyRows] = useState([]);
+    const [partyLoading, setPartyLoading] = useState(false);
+    const [partyError, setPartyError] = useState('');
     const itemsPerPage = 5;
 
     const toggleDropdown = () => setDropdownOpen(!isDropdownOpen);
 
+    useEffect(() => {
+        setSelectedGroup(null);
+        setPartyRows([]);
+        setPartyError('');
+        setCurrentPage(1);
+    }, [fromDate, toDate, companyId]);
+
+    useEffect(() => {
+        if (!selectedGroup || !companyId || !fromDate || !toDate) return;
+
+        let cancelled = false;
+        const loadParties = async () => {
+            setPartyLoading(true);
+            setPartyError('');
+            try {
+                const response = await getCashBankPartyDetails({
+                    companyId: parseInt(companyId, 10),
+                    fromDate,
+                    toDate,
+                    accountGroup: selectedGroup,
+                });
+                const rows = Array.isArray(response) ? response : [];
+                if (!cancelled) setPartyRows(rows);
+            } catch (error) {
+                if (!cancelled) {
+                    setPartyRows([]);
+                    setPartyError(typeof error === 'string' ? error : 'Unable to load party details.');
+                }
+            } finally {
+                if (!cancelled) setPartyLoading(false);
+            }
+        };
+
+        loadParties();
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedGroup, companyId, fromDate, toDate]);
+
+    const handleGroupClick = (item) => {
+        const groupName = item.account_group || item.accountGroup || item.party_name;
+        if (!groupName) return;
+        setCurrentPage(1);
+        setSelectedGroup(groupName);
+    };
+
+    const handleBackToGroups = () => {
+        setSelectedGroup(null);
+        setPartyRows([]);
+        setPartyError('');
+        setCurrentPage(1);
+    };
+
+    const listSource = selectedGroup ? partyRows : (topClientsData || []);
+
     // Pagination logic
-    const totalItems = topClientsData?.length || 0;
+    const totalItems = listSource.length;
     const totalPages = Math.ceil(totalItems / itemsPerPage);
 
     const paginatedData = useMemo(() => {
-        if (!topClientsData) return [];
         const startIndex = (currentPage - 1) * itemsPerPage;
-        return topClientsData.slice(startIndex, startIndex + itemsPerPage);
-    }, [topClientsData, currentPage, itemsPerPage]);
+        return listSource.slice(startIndex, startIndex + itemsPerPage);
+    }, [listSource, currentPage, itemsPerPage]);
 
     const handlePageChange = (page) => {
         setCurrentPage(page);
@@ -45,7 +107,12 @@ const CashBankSummay = ({ topClientsData, topLimit, onLimitChange, periodLabel }
             <Card className="card-height-100">
                 <CardHeader className="align-items-center d-flex">
                     <h4 className="card-title mb-0 flex-grow-1">
-                        Cash Bank Summary
+                        {selectedGroup ? (
+                            <button type="button" className="btn btn-link p-0 me-1 align-baseline" onClick={handleBackToGroups} title="Back to account groups">
+                                <i className="ri-arrow-left-line"></i>
+                            </button>
+                        ) : null}
+                        {selectedGroup || 'Cash Bank Summary'}
                         <span className="badge bg-primary-subtle text-primary fs-11 ms-2 align-middle">{periodLabel || "Period"}</span>
                     </h4>
                     <div className="flex-shrink-0 d-flex align-items-center gap-2">
@@ -89,24 +156,47 @@ const CashBankSummay = ({ topClientsData, topLimit, onLimitChange, periodLabel }
                         <Table className="table align-middle table-nowrap mb-0">
                             <thead className="table-light text-muted">
                                 <tr>
-                                    <th scope="col">Account Group</th>
+                                    <th scope="col">{selectedGroup ? 'Party Name' : 'Account Group'}</th>
                                     <th scope="col" className="text-end">Debit</th>
                                     <th scope="col" className="text-end">Credit</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {(paginatedData || []).map((item, index) => (
-                                    <tr key={index}>
-                                        <td className="fw-medium">{item.account_group || item.party_name || 'N/A'}</td>
-                                        <td className="text-end">
-                                            ₹{(item.debit || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                                        </td>
-                                        <td className="text-end">
-                                            ₹{(item.credit || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                                        </td>
+                                {selectedGroup && partyLoading && (
+                                    <tr>
+                                        <td colSpan="3" className="text-center p-4">Loading parties...</td>
                                     </tr>
-                                ))}
-                                {(!paginatedData || paginatedData.length === 0) && (
+                                )}
+                                {selectedGroup && !partyLoading && partyError && (
+                                    <tr>
+                                        <td colSpan="3" className="text-center p-4 text-danger">{partyError}</td>
+                                    </tr>
+                                )}
+                                {(!selectedGroup || (!partyLoading && !partyError)) && (paginatedData || []).map((item, index) => {
+                                    const name = selectedGroup
+                                        ? (item.partyName || item.party_name || 'N/A')
+                                        : (item.account_group || item.party_name || 'N/A');
+                                    const debit = item.debit || 0;
+                                    const credit = item.credit || 0;
+                                    return (
+                                        <tr key={item.partyId || item.party_id || index}>
+                                            <td className="fw-medium">
+                                                {selectedGroup ? name : (
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-link p-0 fw-medium text-start"
+                                                        onClick={() => handleGroupClick(item)}
+                                                    >
+                                                        {name}
+                                                    </button>
+                                                )}
+                                            </td>
+                                            <td className="text-end">{formatAmount(debit)}</td>
+                                            <td className="text-end">{formatAmount(credit)}</td>
+                                        </tr>
+                                    );
+                                })}
+                                {(!selectedGroup || (!partyLoading && !partyError)) && (!paginatedData || paginatedData.length === 0) && (
                                     <tr>
                                         <td colSpan="3" className="text-center p-4">No data available</td>
                                     </tr>
@@ -115,7 +205,7 @@ const CashBankSummay = ({ topClientsData, topLimit, onLimitChange, periodLabel }
                         </Table>
                     </div>
 
-                    {topLimit > itemsPerPage && totalItems > itemsPerPage && (
+                    {totalItems > itemsPerPage && (selectedGroup || topLimit > itemsPerPage) && (
                         <div className="align-items-center mt-3 pt-1 justify-content-between d-flex">
                             <div className="flex-shrink-0">
                                 <div className="text-muted fs-12">

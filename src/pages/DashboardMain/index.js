@@ -219,6 +219,16 @@ const DashboardMain = () => {
     return filterLabels[filter] || filter;
   };
 
+  const dashboardRange = getDashboardDateRange(filter, customFromDate, customToDate);
+  const cashBankFromDate =
+    filter === "CUSTOM" && (!customFromDate || !customToDate)
+      ? ""
+      : dashboardRange.fromDate;
+  const cashBankToDate =
+    filter === "CUSTOM" && (!customFromDate || !customToDate)
+      ? ""
+      : dashboardRange.toDate;
+
   return (
     <React.Fragment>
       <div className="page-content">
@@ -403,6 +413,9 @@ const DashboardMain = () => {
               topLimit={topLimit}
               onLimitChange={setTopLimit}
               periodLabel={getPeriodLabel()}
+              companyId={companyId}
+              fromDate={cashBankFromDate}
+              toDate={cashBankToDate}
               loading={loading && !isIndependentUpdate}
             />
 

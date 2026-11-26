@@ -354,6 +354,7 @@ export const deleteTicket = ticket => api.delete(url.DELETE_TICKET + '/' + ticke
 // Dashboard
 export const getDashboardData = (data) => api.create(url.POST_DASHBOARD_DATA, data);
 export const getInvoiceStatusOnly = (data) => api.create(url.POST_INVOICE_STATUS_ONLY, data);
+export const getCashBankPartyDetails = (data) => api.create(url.POST_CASH_BANK_PARTY_DETAILS, data);
 
 // Dashboard Analytics
 

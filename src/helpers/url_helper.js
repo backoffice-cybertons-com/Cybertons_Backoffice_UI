@@ -262,6 +262,7 @@ export const DELETE_KANBAN_CHECKLIST_GROUP = "/api/Kanban/checklist/group";
 // Dashboard
 export const POST_DASHBOARD_DATA = "/api/dashboard";
 export const POST_INVOICE_STATUS_ONLY = "/api/dashboard/invoice-status";
+export const POST_CASH_BANK_PARTY_DETAILS = "/api/dashboard/cash-bank-party-details";
 
 // Dashboard Analytics
 
