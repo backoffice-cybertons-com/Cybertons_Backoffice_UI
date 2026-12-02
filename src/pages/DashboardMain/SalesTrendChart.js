@@ -18,7 +18,7 @@ const formatCompactAmount = (num) => {
     return n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
-const SalesTrendChart = ({ dataColors, seriesData, kpiTotals, filter, loading }) => {
+const SalesTrendChart = ({ dataColors, seriesData, kpiTotals, filter, loading, animateOnLoad = true }) => {
     const chartColors = getChartColorsArray(dataColors);
 
     // Group daily data into months for THIS_YEAR to avoid duplicate labels
@@ -99,6 +99,11 @@ const SalesTrendChart = ({ dataColors, seriesData, kpiTotals, filter, loading })
             type: 'area',
             toolbar: {
                 show: false,
+            },
+            animations: {
+                enabled: false,
+                animateGradually: { enabled: false },
+                dynamicAnimation: { enabled: false },
             },
         },
         colors: chartColors,
@@ -236,9 +241,9 @@ const SalesTrendChart = ({ dataColors, seriesData, kpiTotals, filter, loading })
                         <li className="list-inline-item chart-border-left me-0 border-0">
                             <h4 className="text-primary" id="total-sales-header">₹
                                 <CountUp
-                                    start={0}
+                                    start={animateOnLoad ? 0 : totals.totalSales}
                                     end={totals.totalSales}
-                                    duration={3}
+                                    duration={animateOnLoad ? 3 : 0}
                                     formattingFn={formatCompactAmount}
                                 />
                                 <span className="text-muted d-inline-block fs-13 align-middle ms-2">Sales</span></h4>
@@ -249,9 +254,9 @@ const SalesTrendChart = ({ dataColors, seriesData, kpiTotals, filter, loading })
                         <li className="list-inline-item chart-border-left me-0">
                             <h4 id="total-purchase-header">₹
                                 <CountUp
-                                    start={0}
+                                    start={animateOnLoad ? 0 : totals.totalPurchase}
                                     end={totals.totalPurchase}
-                                    duration={3}
+                                    duration={animateOnLoad ? 3 : 0}
                                     formattingFn={formatCompactAmount}
                                 />
                                 <span className="text-muted d-inline-block fs-13 align-middle ms-2">Purchase</span></h4>
@@ -262,9 +267,9 @@ const SalesTrendChart = ({ dataColors, seriesData, kpiTotals, filter, loading })
                         <li className="list-inline-item chart-border-left me-0">
                             <h4 id="total-expense-header">₹
                                 <CountUp
-                                    start={0}
+                                    start={animateOnLoad ? 0 : totals.totalExpense}
                                     end={totals.totalExpense}
-                                    duration={3}
+                                    duration={animateOnLoad ? 3 : 0}
                                     formattingFn={formatCompactAmount}
                                 />
                                 <span className="text-muted d-inline-block fs-13 align-middle ms-2">Expense</span></h4>
@@ -283,7 +288,6 @@ const SalesTrendChart = ({ dataColors, seriesData, kpiTotals, filter, loading })
                             </div>
                         )}
                         <ReactApexChart
-                            key={`sales-trend-${filter}`}
                             options={options}
                             series={series}
                             type="area"

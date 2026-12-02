@@ -152,6 +152,7 @@ export const GET_PARTY_RATE_ADJUSTMENT_SUMMARY = "/api/party/rate-adjustment-sum
 export const GET_PARTY_RATE_ADJUSTMENT_INVOICE_MISMATCHES = "/api/party/rate-adjustment-invoice-mismatches";
 export const GET_PARTY_RATE_ADJUSTMENT_CHANGES = "/api/party/rate-adjustment-changes";
 export const GET_SYSTEM_LOG_DATEWISE = "/api/dashboard/system-log-datewise";
+export const GET_SYSTEM_LOG_USER_DETAILS = "/api/dashboard/system-log-user-details";
 export const GET_STOCK_SUMMARY_REPORT = "/api/Report/stock-summary";
 // Developed by Hetak on 11-05-2026
 export const GET_STOCK_LEDGER_DATEWISE = "/api/Report/stock-ledger-datewise";
@@ -263,6 +264,7 @@ export const DELETE_KANBAN_CHECKLIST_GROUP = "/api/Kanban/checklist/group";
 export const POST_DASHBOARD_DATA = "/api/dashboard";
 export const POST_INVOICE_STATUS_ONLY = "/api/dashboard/invoice-status";
 export const POST_CASH_BANK_PARTY_DETAILS = "/api/dashboard/cash-bank-party-details";
+export const POST_WEEKLY_TERMS_DETAILS = "/api/dashboard/outstanding-weekly-terms-details";
 
 // Dashboard Analytics
 

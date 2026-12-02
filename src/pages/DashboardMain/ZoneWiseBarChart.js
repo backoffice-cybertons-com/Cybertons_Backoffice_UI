@@ -30,6 +30,11 @@ const ZoneWiseBarChart = ({ zoneWiseData, loading }) => {
         chart: {
             type: 'bar',
             toolbar: { show: false },
+            animations: {
+                enabled: false,
+                animateGradually: { enabled: false },
+                dynamicAnimation: { enabled: false },
+            },
         },
         plotOptions: {
             bar: {

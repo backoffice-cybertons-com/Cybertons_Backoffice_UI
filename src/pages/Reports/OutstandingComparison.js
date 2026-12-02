@@ -189,7 +189,7 @@ const OutstandingComparison = () => {
 
   // Lifted Pagination State
   const [currentPage, setCurrentPage] = useState(1);
-  const [rowsPerPage, setRowsPerPage] = useState(100);
+  const [rowsPerPage, setRowsPerPage] = useState(1000);
   const [filteredData, setFilteredData] = useState(null);
   const [totalEntries, setTotalEntries] = useState(0);
 

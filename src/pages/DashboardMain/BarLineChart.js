@@ -18,7 +18,7 @@ const formatCompactAmount = (num) => {
     return n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
-const BarLineChart = ({ dataColors, seriesData, kpiTotals, filter, loading }) => {
+const BarLineChart = ({ dataColors, seriesData, kpiTotals, filter, loading, animateOnLoad = true }) => {
     const chartColors = getChartColorsArray(dataColors);
 
     // ─── Aggregate monthly data for THIS_YEAR (same logic as SalesTrendChart) ───
@@ -135,7 +135,11 @@ const BarLineChart = ({ dataColors, seriesData, kpiTotals, filter, loading }) =>
             height: 374,
             type: 'line',
             toolbar: { show: false },
-            animations: { enabled: true, easing: 'easeinout', speed: 600 }
+            animations: {
+                enabled: false,
+                animateGradually: { enabled: false },
+                dynamicAnimation: { enabled: false },
+            }
         },
         stroke: {
             curve: 'smooth',
@@ -270,7 +274,7 @@ const BarLineChart = ({ dataColors, seriesData, kpiTotals, filter, loading }) =>
                         <div className="col-6 col-sm-3">
                             <div className="p-3 border border-dashed border-start-0">
                                 <h5 className="mb-1 text-primary" id="bl-sales-header">
-                                    ₹<CountUp start={0} end={totals.totalSales} duration={3} formattingFn={formatCompactAmount} />
+                                    ₹<CountUp start={animateOnLoad ? 0 : totals.totalSales} end={totals.totalSales} duration={animateOnLoad ? 3 : 0} formattingFn={formatCompactAmount} />
                                 </h5>
                                 <p className="text-muted mb-0 fs-13">Sales</p>
                                 <UncontrolledTooltip placement="top" target="bl-sales-header">
@@ -282,7 +286,7 @@ const BarLineChart = ({ dataColors, seriesData, kpiTotals, filter, loading }) =>
                         <div className="col-6 col-sm-3">
                             <div className="p-3 border border-dashed border-start-0">
                                 <h5 className="mb-1" id="bl-purchase-header">
-                                    ₹<CountUp start={0} end={totals.totalPurchase} duration={3} formattingFn={formatCompactAmount} />
+                                    ₹<CountUp start={animateOnLoad ? 0 : totals.totalPurchase} end={totals.totalPurchase} duration={animateOnLoad ? 3 : 0} formattingFn={formatCompactAmount} />
                                 </h5>
                                 <p className="text-muted mb-0 fs-13">Purchase</p>
                                 <UncontrolledTooltip placement="top" target="bl-purchase-header">
@@ -294,7 +298,7 @@ const BarLineChart = ({ dataColors, seriesData, kpiTotals, filter, loading }) =>
                         <div className="col-6 col-sm-3">
                             <div className="p-3 border border-dashed border-start-0">
                                 <h5 className="mb-1 text-danger" id="bl-expense-header">
-                                    ₹<CountUp start={0} end={totals.totalExpense} duration={3} formattingFn={formatCompactAmount} />
+                                    ₹<CountUp start={animateOnLoad ? 0 : totals.totalExpense} end={totals.totalExpense} duration={animateOnLoad ? 3 : 0} formattingFn={formatCompactAmount} />
                                 </h5>
                                 <p className="text-muted mb-0 fs-13">Expense</p>
                                 <UncontrolledTooltip placement="top" target="bl-expense-header">
@@ -309,7 +313,7 @@ const BarLineChart = ({ dataColors, seriesData, kpiTotals, filter, loading }) =>
                                     className={`mb-1 ${totals.totalPL >= 0 ? 'text-success' : 'text-danger'}`}
                                     id="bl-pl-header"
                                 >
-                                    ₹<CountUp start={0} end={Math.abs(totals.totalPL)} duration={3} formattingFn={formatCompactAmount} />
+                                    ₹<CountUp start={animateOnLoad ? 0 : Math.abs(totals.totalPL)} end={Math.abs(totals.totalPL)} duration={animateOnLoad ? 3 : 0} formattingFn={formatCompactAmount} />
                                     {totals.totalPL < 0 && <span className="fs-12 ms-1">(Loss)</span>}
                                 </h5>
                                 <p className="text-muted mb-0 fs-13">Profit / Loss</p>
@@ -332,7 +336,6 @@ const BarLineChart = ({ dataColors, seriesData, kpiTotals, filter, loading }) =>
                             </div>
                         )}
                         <ReactApexChart
-                            key={filter}        // force re-render on filter change
                             dir="ltr"
                             options={options}
                             series={series}

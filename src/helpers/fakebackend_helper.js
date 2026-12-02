@@ -302,6 +302,18 @@ export const getPartyRateAdjustmentChanges = (partyType = 'Customer,Trader', cha
 export const getSystemLogDatewise = (fromDate, toDate) =>
   api.get(url.GET_SYSTEM_LOG_DATEWISE, { params: { fromDate, toDate } });
 
+export const getSystemLogUserDetails = ({
+  userId,
+  actionType,
+  fromDate,
+  toDate,
+  pageNumber = 1,
+  pageSize = 5,
+}) =>
+  api.get(url.GET_SYSTEM_LOG_USER_DETAILS, {
+    params: { userId, actionType, fromDate, toDate, pageNumber, pageSize },
+  });
+
 // Payment & Receipt
 export const getPaymentReceipts = (params) => api.get(url.GET_PAYMENT_RECEIPTS, { params });
 export const addNewPaymentReceipt = (data) => api.create(url.ADD_NEW_PAYMENT_RECEIPT, data);
@@ -355,6 +367,7 @@ export const deleteTicket = ticket => api.delete(url.DELETE_TICKET + '/' + ticke
 export const getDashboardData = (data) => api.create(url.POST_DASHBOARD_DATA, data);
 export const getInvoiceStatusOnly = (data) => api.create(url.POST_INVOICE_STATUS_ONLY, data);
 export const getCashBankPartyDetails = (data) => api.create(url.POST_CASH_BANK_PARTY_DETAILS, data);
+export const getWeeklyTermsDetails = (data) => api.create(url.POST_WEEKLY_TERMS_DETAILS, data);
 
 // Dashboard Analytics
 

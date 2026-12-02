@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import { Card, CardBody, Col, Container, Row, Input, Label, Button } from "reactstrap";
-import Select ,{components} from "react-select";
+import Select, { components } from "react-select";
 import { APIClient } from "../../helpers/api_helper";
 import * as url from "../../helpers/url_helper";
 import ExportButton from "../../Components/Common/ExportButton";
@@ -108,17 +108,17 @@ const multiFilterSelectStyles = {
 };
 const CheckboxOption = (props) => {
   return (
-      <components.Option {...props}>
-          <div className="d-flex align-items-center gap-2">
-              <input
-                  type="checkbox"
-                  checked={props.isSelected}
-                  readOnly
-                  className="form-check-input mt-0"
-              />
-              <span>{props.label}</span>
-          </div>
-      </components.Option>
+    <components.Option {...props}>
+      <div className="d-flex align-items-center gap-2">
+        <input
+          type="checkbox"
+          checked={props.isSelected}
+          readOnly
+          className="form-check-input mt-0"
+        />
+        <span>{props.label}</span>
+      </div>
+    </components.Option>
   );
 };
 
@@ -278,6 +278,11 @@ const RegisterReport = ({ type }) => {
   const invTypeValue = type === "SALE" ? "Sales" : "Purchase";
   const api = useMemo(() => new APIClient(), []);
   const [reportType, setReportType] = useState("date");
+  const [searchParty, setSearchParty] = useState("");
+  const [searchProduct, setSearchProduct] = useState("");
+  const [searchInvoiceNo, setSearchInvoiceNo] = useState("");
+
+  
   const [appliedReportType, setAppliedReportType] = useState("date");
   const [dateRange, setDateRange] = useState(() => {
     const now = new Date();
@@ -297,7 +302,7 @@ const RegisterReport = ({ type }) => {
 
   // Lifted Pagination State
   const [currentPage, setCurrentPage] = useState(1);
-  const [rowsPerPage, setRowsPerPage] = useState(100);
+  const [rowsPerPage, setRowsPerPage] = useState(1000);
   const [totalEntries, setTotalEntries] = useState(0);
 
 
@@ -729,7 +734,7 @@ const RegisterReport = ({ type }) => {
                       />
                     </div>
                   </Col>
-                  <Col md={2}>
+                  {/* <Col md={2}>
                     <Label>Customer</Label>
                     <Select
                       isMulti
@@ -746,6 +751,32 @@ const RegisterReport = ({ type }) => {
                        hideSelectedOptions={false}
                       components={{ Option: CheckboxOption }}                                   
                       styles={multiFilterSelectStyles}
+                    />
+                  </Col> */}
+                  <Col md={2}>
+                    <Label>Customer</Label>
+                    <Select
+                      isMulti
+                      closeMenuOnSelect={false}
+                      value={selectedParty}
+                      onChange={(value) => setSelectedParty(value || [])}
+                      options={partyOptions}
+                      isClearable
+                      placeholder="Select..."
+                      menuPlacement="auto"
+                      menuPortalTarget={document.body}
+                      menuPosition="fixed"
+                      hideSelectedOptions={false}
+                      components={{ Option: CheckboxOption }}
+                      styles={multiFilterSelectStyles}
+
+                      // Maintain search text after selecting an option
+                      inputValue={searchParty}
+                      onInputChange={(value, actionMeta) => {
+                        if (actionMeta.action === "input-change") {
+                          setSearchParty(value);
+                        }
+                      }}
                     />
                   </Col>
                   <Col md={2}>
@@ -764,7 +795,16 @@ const RegisterReport = ({ type }) => {
                       styles={multiFilterSelectStyles}
 
                       hideSelectedOptions={false}
-                      components={{ Option: CheckboxOption }}   
+                      components={{ Option: CheckboxOption }}
+
+                      inputValue={searchProduct}
+                      onInputChange={(value, actionMeta) => {
+                        if (actionMeta.action === "input-change") {
+                          setSearchProduct(value);
+                        }
+                      }}
+
+
                     />
                   </Col>
                   <Col md={2}>
@@ -782,7 +822,14 @@ const RegisterReport = ({ type }) => {
                       menuPosition="fixed"
                       styles={multiFilterSelectStyles}
                       hideSelectedOptions={false}
-                      components={{ Option: CheckboxOption }}   
+                      components={{ Option: CheckboxOption }}
+
+                      inputValue={searchInvoiceNo}
+                      onInputChange={(value, actionMeta) => {
+                        if (actionMeta.action === "input-change") {
+                          setSearchInvoiceNo(value);
+                        }
+                      }}
                     />
                   </Col>
                 </Row>

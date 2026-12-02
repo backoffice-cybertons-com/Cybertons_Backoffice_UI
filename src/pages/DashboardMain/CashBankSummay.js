@@ -1,28 +1,65 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Card, CardBody, CardHeader, Col, Dropdown, DropdownItem, DropdownMenu, DropdownToggle, Table, Pagination, PaginationItem, PaginationLink } from 'reactstrap';
+import {
+    Card,
+    CardBody,
+    CardHeader,
+    Col,
+    Dropdown,
+    DropdownItem,
+    DropdownMenu,
+    DropdownToggle,
+    Table,
+    Badge,
+    Modal,
+    ModalHeader,
+    ModalBody,
+    Input,
+    Button
+} from 'reactstrap';
 import { getCashBankPartyDetails } from '../../helpers/fakebackend_helper';
 
 const formatAmount = (value) =>
-    `₹${(Number(value) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+    `₹${(Number(value) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-const CashBankSummay = ({ topClientsData, topLimit, onLimitChange, periodLabel, companyId, fromDate, toDate }) => {
+const getGroupName = (item) => item?.account_group || item?.accountGroup || item?.party_name || 'N/A';
+const getPartyName = (item) => item?.partyName || item?.party_name || 'N/A';
+const isNonClickableGroup = (name) =>
+    ['total sales', 'total purchase'].includes(name?.trim().toLowerCase());
+
+const CashBankSummay = ({
+    topClientsData = [],
+    topLimit = 5,
+    onLimitChange,
+    periodLabel,
+    companyId,
+    fromDate,
+    toDate
+}) => {
     const [isDropdownOpen, setDropdownOpen] = useState(false);
+    const [isModalOpen, setModalOpen] = useState(false);
     const [isCustomLimit, setIsCustomLimit] = useState(false);
-    const [customValue, setCustomValue] = useState(topLimit);
-    const [currentPage, setCurrentPage] = useState(1);
+    const [customValue, setCustomValue] = useState('10');
+    const [selectedLimit, setSelectedLimit] = useState(topLimit);
+    const [searchTerm, setSearchTerm] = useState('');
     const [selectedGroup, setSelectedGroup] = useState(null);
     const [partyRows, setPartyRows] = useState([]);
     const [partyLoading, setPartyLoading] = useState(false);
     const [partyError, setPartyError] = useState('');
-    const itemsPerPage = 5;
 
-    const toggleDropdown = () => setDropdownOpen(!isDropdownOpen);
+    const previewLimit = 5;
+    const groupData = topClientsData || [];
+    const listSource = selectedGroup ? partyRows : groupData;
+    const totalItems = listSource.length;
+
+    useEffect(() => {
+        setSelectedLimit(topLimit);
+    }, [topLimit]);
 
     useEffect(() => {
         setSelectedGroup(null);
         setPartyRows([]);
         setPartyError('');
-        setCurrentPage(1);
+        setSearchTerm('');
     }, [fromDate, toDate, companyId]);
 
     useEffect(() => {
@@ -57,10 +94,50 @@ const CashBankSummay = ({ topClientsData, topLimit, onLimitChange, periodLabel, 
         };
     }, [selectedGroup, companyId, fromDate, toDate]);
 
+    const previewData = useMemo(() => listSource.slice(0, previewLimit), [listSource]);
+
+    const modalData = useMemo(() => {
+        const data = selectedLimit === 'all'
+            ? listSource
+            : listSource.slice(0, Number(selectedLimit));
+
+        if (!searchTerm.trim()) return data;
+
+        const search = searchTerm.toLowerCase();
+        return data.filter((item) => {
+            const name = selectedGroup ? getPartyName(item) : getGroupName(item);
+            return name.toLowerCase().includes(search);
+        });
+    }, [listSource, selectedLimit, searchTerm, selectedGroup]);
+
+    const toggleDropdown = () => setDropdownOpen((prev) => !prev);
+
+    const toggleModal = () => {
+        setModalOpen((prev) => !prev);
+        if (isModalOpen) {
+            setSearchTerm('');
+        }
+    };
+
+    const handleLimitClick = (limit) => {
+        setSelectedLimit(limit);
+        setSearchTerm('');
+        setIsCustomLimit(false);
+        setDropdownOpen(false);
+        setModalOpen(true);
+    };
+
+    const handleCustomSubmit = (e) => {
+        e.preventDefault();
+        const val = parseInt(customValue, 10);
+        if (!val || val <= 0) return;
+        handleLimitClick(Math.min(val, totalItems || val));
+    };
+
     const handleGroupClick = (item) => {
         const groupName = item.account_group || item.accountGroup || item.party_name;
-        if (!groupName) return;
-        setCurrentPage(1);
+        if (!groupName || isNonClickableGroup(groupName)) return;
+        setSearchTerm('');
         setSelectedGroup(groupName);
     };
 
@@ -68,186 +145,333 @@ const CashBankSummay = ({ topClientsData, topLimit, onLimitChange, periodLabel, 
         setSelectedGroup(null);
         setPartyRows([]);
         setPartyError('');
-        setCurrentPage(1);
+        setSearchTerm('');
     };
 
-    const listSource = selectedGroup ? partyRows : (topClientsData || []);
+    const handlePartyClick = (item) => {
+        if (!item?.partyId && !item?.party_id) return;
 
-    // Pagination logic
-    const totalItems = listSource.length;
-    const totalPages = Math.ceil(totalItems / itemsPerPage);
+        const partyId = item.partyId || item.party_id;
+        const partyName = item.partyName || item.party_name || '';
+        const params = new URLSearchParams({
+            accountId: String(partyId),
+            accountName: partyName,
+            fromDate,
+            toDate,
+        });
+        const base = process.env.PUBLIC_URL || '';
 
-    const paginatedData = useMemo(() => {
-        const startIndex = (currentPage - 1) * itemsPerPage;
-        return listSource.slice(startIndex, startIndex + itemsPerPage);
-    }, [listSource, currentPage, itemsPerPage]);
-
-    const handlePageChange = (page) => {
-        setCurrentPage(page);
+        window.open(
+            `${base}/reports/ledger?${params.toString().replace(/\+/g, '%20')}`,
+            '_blank',
+            'noopener,noreferrer'
+        );
     };
 
-    const handleLimitClick = (limit) => {
-        setIsCustomLimit(false);
-        onLimitChange(limit);
-        setCurrentPage(1); 
-    };
+    const limitLabel = selectedGroup
+        ? (selectedLimit === 'all' ? 'All Parties' : `Top ${selectedLimit} Parties`)
+        : (selectedLimit === 'all' ? 'All Groups' : `Top ${selectedLimit} Groups`);
 
-    const handleCustomSubmit = (e) => {
-        e.preventDefault();
-        const val = parseInt(customValue);
-        if (val > 0) {
-            onLimitChange(val);
-            setCurrentPage(1);
-            setIsCustomLimit(false);
+    const renderNameCell = (item) => {
+        const name = selectedGroup ? getPartyName(item) : getGroupName(item);
+
+        if (selectedGroup) {
+            return (
+                <button
+                    type="button"
+                    className="btn btn-link p-0 fw-medium text-start"
+                    onClick={() => handlePartyClick(item)}
+                >
+                    {name}
+                </button>
+            );
         }
+
+        if (isNonClickableGroup(name)) {
+            return <span>{name}</span>;
+        }
+
+        return (
+            <button
+                type="button"
+                className="btn btn-link p-0 fw-medium text-start"
+                onClick={() => handleGroupClick(item)}
+            >
+                {name}
+            </button>
+        );
+    };
+
+    const renderPreviewRows = () => {
+        if (selectedGroup && partyLoading) {
+            return (
+                <tr>
+                    <td colSpan="3" className="text-center p-4 text-muted">Loading parties...</td>
+                </tr>
+            );
+        }
+
+        if (selectedGroup && partyError) {
+            return (
+                <tr>
+                    <td colSpan="3" className="text-center p-4 text-danger">{partyError}</td>
+                </tr>
+            );
+        }
+
+        if (!previewData.length) {
+            return (
+                <tr>
+                    <td colSpan="3" className="text-center p-4 text-muted">No data available</td>
+                </tr>
+            );
+        }
+
+        return previewData.map((item, index) => (
+            <tr key={item.partyId || item.party_id || index}>
+                <td className="fw-medium">{renderNameCell(item)}</td>
+                <td className="text-end">{formatAmount(item.debit)}</td>
+                <td className="text-end">{formatAmount(item.credit)}</td>
+            </tr>
+        ));
     };
 
     return (
-        <Col xl={3}>
-            <Card className="card-height-100">
-                <CardHeader className="align-items-center d-flex">
-                    <h4 className="card-title mb-0 flex-grow-1">
-                        {selectedGroup ? (
-                            <button type="button" className="btn btn-link p-0 me-1 align-baseline" onClick={handleBackToGroups} title="Back to account groups">
-                                <i className="ri-arrow-left-line"></i>
-                            </button>
-                        ) : null}
-                        {selectedGroup || 'Cash Bank Summary'}
-                        <span className="badge bg-primary-subtle text-primary fs-11 ms-2 align-middle">{periodLabel || "Period"}</span>
-                    </h4>
-                    <div className="flex-shrink-0 d-flex align-items-center gap-2">
-                        {isCustomLimit ? (
-                            <form onSubmit={handleCustomSubmit} className="d-flex gap-1 align-items-center">
-                                <input 
-                                    type="number" 
-                                    className="form-control form-control-sm" 
-                                    style={{ width: '60px' }}
-                                    value={customValue}
-                                    onChange={(e) => setCustomValue(e.target.value)}
-                                    autoFocus
+        <>
+            <Col xl={3}>
+                <Card className="card-height-100">
+                    <CardHeader className="align-items-center d-flex">
+                        <h4 className="card-title mb-0 flex-grow-1 d-flex align-items-center gap-2">
+                            {selectedGroup ? (
+                                <button
+                                    type="button"
+                                    className="btn btn-link p-0 border-0 shadow-none top-clients-title-icon"
+                                    onClick={handleBackToGroups}
+                                    title="Back to account groups"
+                                >
+                                    <i className="ri-arrow-left-line" />
+                                </button>
+                            ) : (
+                                <span className="top-clients-title-icon">
+                                    <i className="ri-bank-line" />
+                                </span>
+                            )}
+                            {selectedGroup || 'Bank Cash Summary'}
+                        </h4>
+
+                        <div className="d-flex align-items-center gap-2">
+                            <Badge color="primary" className="bg-primary-subtle text-primary fs-11">
+                                {Math.min(previewLimit, totalItems)} of {totalItems}
+                            </Badge>
+
+                            {isCustomLimit && (
+                                <form
+                                    onSubmit={handleCustomSubmit}
+                                    className="d-flex align-items-center gap-1"
+                                >
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        max={totalItems || undefined}
+                                        className="form-control form-control-sm"
+                                        style={{ width: '65px' }}
+                                        value={customValue}
+                                        onChange={(e) => setCustomValue(e.target.value)}
+                                        autoFocus
+                                    />
+                                    <button type="submit" className="btn btn-sm btn-soft-primary px-2">
+                                        <i className="ri-check-line" />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-soft-danger px-2"
+                                        onClick={() => setIsCustomLimit(false)}
+                                    >
+                                        <i className="ri-close-line" />
+                                    </button>
+                                </form>
+                            )}
+
+                            <Dropdown
+                                isOpen={isDropdownOpen}
+                                toggle={toggleDropdown}
+                                className="card-header-dropdown"
+                            >
+                                <DropdownToggle
+                                    tag="button"
+                                    type="button"
+                                    className="btn btn-link text-muted p-0 border-0 shadow-none"
+                                >
+                                    <i className="mdi mdi-dots-vertical fs-16" />
+                                </DropdownToggle>
+
+                                <DropdownMenu end>
+                                    <DropdownItem onClick={() => handleLimitClick(5)}>Top 5</DropdownItem>
+                                    <DropdownItem onClick={() => handleLimitClick(50)}>Top 50</DropdownItem>
+                                    <DropdownItem onClick={() => handleLimitClick(100)}>Top 100</DropdownItem>
+                                    <DropdownItem
+                                        onClick={() => {
+                                            setCustomValue('10');
+                                            setIsCustomLimit(true);
+                                            setDropdownOpen(false);
+                                        }}
+                                    >
+                                        Custom...
+                                    </DropdownItem>
+                                    <DropdownItem divider />
+                                    <DropdownItem onClick={() => handleLimitClick('all')}>Show All</DropdownItem>
+                                </DropdownMenu>
+                            </Dropdown>
+                        </div>
+                    </CardHeader>
+
+                    <CardBody>
+                        <div className="table-responsive table-card">
+                            <Table className="table align-middle table-nowrap mb-0">
+                                <thead className="table-light text-muted">
+                                    <tr>
+                                        <th>{selectedGroup ? 'Party Name' : 'Account Group'}</th>
+                                        <th className="text-end">Debit</th>
+                                        <th className="text-end">Credit</th>
+                                    </tr>
+                                </thead>
+                                <tbody>{renderPreviewRows()}</tbody>
+                            </Table>
+                        </div>
+                    </CardBody>
+                </Card>
+            </Col>
+
+            <Modal
+                isOpen={isModalOpen}
+                toggle={toggleModal}
+                centered
+                size="lg"
+                scrollable
+                modalClassName="top-clients-modal"
+                contentClassName="border-0 shadow-lg"
+            >
+                <ModalHeader toggle={toggleModal} className="top-clients-modal-header">
+                    <div className="top-clients-modal-header-inner">
+                        <div className="d-flex align-items-center gap-2 flex-shrink-0">
+                            {selectedGroup ? (
+                                <button
+                                    type="button"
+                                    className="btn p-0 border-0 shadow-none top-clients-modal-icon"
+                                    onClick={handleBackToGroups}
+                                    title="Back to account groups"
+                                >
+                                    <i className="ri-arrow-left-line" />
+                                </button>
+                            ) : (
+                                <div className="top-clients-modal-icon">
+                                    <i className="ri-bank-line" />
+                                </div>
+                            )}
+
+                            <div>
+                                <div className="fw-semibold">{selectedGroup || 'Bank Cash Summary'}</div>
+                                <div className="d-flex align-items-center gap-2">
+                                    <span className="text-muted fs-12">
+                                        {periodLabel ? `${limitLabel} · ${periodLabel}` : limitLabel}
+                                    </span>
+                                    <Badge color="success" className="fs-11">
+                                        {modalData.length} Records
+                                    </Badge>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="top-clients-header-actions">
+                            <div className="text-muted fs-12 flex-shrink-0">
+                                {modalData.length} of {totalItems} {selectedGroup ? 'parties' : 'groups'}
+                            </div>
+
+                            <div className="top-clients-search">
+                                <i className="ri-search-line text-muted" />
+                                <Input
+                                    type="text"
+                                    bsSize="sm"
+                                    placeholder={selectedGroup ? 'Search party name...' : 'Search account group...'}
+                                    value={searchTerm}
+                                    onChange={(e) => setSearchTerm(e.target.value)}
                                 />
-                                <button type="submit" className="btn btn-sm btn-soft-primary px-1 py-0">
-                                    <i className="ri-check-line"></i>
-                                </button>
-                                <button type="button" className="btn btn-sm btn-soft-danger px-1 py-0" onClick={() => setIsCustomLimit(false)}>
-                                    <i className="ri-close-line"></i>
-                                </button>
-                            </form>
-                        ) : (
-                            <span className="text-muted fs-12">Limit: {topLimit}</span>
-                        )}
-                        <Dropdown isOpen={isDropdownOpen} toggle={toggleDropdown} className="card-header-dropdown">
-                            <DropdownToggle tag="a" className="text-reset dropdown-btn" role="button">
-                                <span className="text-muted fs-16"><i className="mdi mdi-dots-vertical align-middle"></i></span>
-                            </DropdownToggle>
-                            <DropdownMenu className="dropdown-menu-end">
-                                <DropdownItem onClick={() => handleLimitClick(5)} active={topLimit === 5}>Top 5</DropdownItem>
-                                <DropdownItem onClick={() => handleLimitClick(50)} active={topLimit === 50}>Top 50</DropdownItem>
-                                <DropdownItem onClick={() => handleLimitClick(100)} active={topLimit === 100}>Top 100</DropdownItem>
-                                <DropdownItem onClick={() => setIsCustomLimit(true)}>Custom...</DropdownItem>
-                                <DropdownItem divider />
-                                <DropdownItem onClick={() => handleLimitClick(1000)} active={topLimit === 1000}>Show All</DropdownItem>
-                            </DropdownMenu>
-                        </Dropdown>
+                                {searchTerm && (
+                                    <button
+                                        type="button"
+                                        className="btn btn-link text-muted p-0"
+                                        onClick={() => setSearchTerm('')}
+                                    >
+                                        <i className="ri-close-line" />
+                                    </button>
+                                )}
+                            </div>
+                        </div>
                     </div>
-                </CardHeader>
-                <CardBody className="d-flex flex-column">
-                    <div className="table-responsive table-card flex-grow-1" style={{ minHeight: '345px' }}>
-                        <Table className="table align-middle table-nowrap mb-0">
-                            <thead className="table-light text-muted">
+                </ModalHeader>
+
+                <ModalBody>
+                    <div className="top-clients-table-wrapper">
+                        <Table
+                            hover
+                            responsive
+                            className="table align-middle table-nowrap mb-0 top-clients-table"
+                        >
+                            <thead>
                                 <tr>
-                                    <th scope="col">{selectedGroup ? 'Party Name' : 'Account Group'}</th>
-                                    <th scope="col" className="text-end">Debit</th>
-                                    <th scope="col" className="text-end">Credit</th>
+                                    <th style={{ width: '55px' }}>#</th>
+                                    <th>{selectedGroup ? 'Party Name' : 'Account Group'}</th>
+                                    <th className="text-end">Debit</th>
+                                    <th className="text-end">Credit</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {selectedGroup && partyLoading && (
+                                {selectedGroup && partyLoading ? (
                                     <tr>
-                                        <td colSpan="3" className="text-center p-4">Loading parties...</td>
+                                        <td colSpan="4" className="text-center py-5 text-muted">
+                                            Loading parties...
+                                        </td>
                                     </tr>
-                                )}
-                                {selectedGroup && !partyLoading && partyError && (
+                                ) : selectedGroup && partyError ? (
                                     <tr>
-                                        <td colSpan="3" className="text-center p-4 text-danger">{partyError}</td>
+                                        <td colSpan="4" className="text-center py-5 text-danger">
+                                            {partyError}
+                                        </td>
                                     </tr>
-                                )}
-                                {(!selectedGroup || (!partyLoading && !partyError)) && (paginatedData || []).map((item, index) => {
-                                    const name = selectedGroup
-                                        ? (item.partyName || item.party_name || 'N/A')
-                                        : (item.account_group || item.party_name || 'N/A');
-                                    const debit = item.debit || 0;
-                                    const credit = item.credit || 0;
-                                    return (
+                                ) : modalData.length > 0 ? (
+                                    modalData.map((item, index) => (
                                         <tr key={item.partyId || item.party_id || index}>
-                                            <td className="fw-medium">
-                                                {selectedGroup ? name : (
-                                                    <button
-                                                        type="button"
-                                                        className="btn btn-link p-0 fw-medium text-start"
-                                                        onClick={() => handleGroupClick(item)}
-                                                    >
-                                                        {name}
-                                                    </button>
-                                                )}
-                                            </td>
-                                            <td className="text-end">{formatAmount(debit)}</td>
-                                            <td className="text-end">{formatAmount(credit)}</td>
+                                            <td className="text-muted">{index + 1}</td>
+                                            <td className="fw-medium">{renderNameCell(item)}</td>
+                                            <td className="text-end">{formatAmount(item.debit)}</td>
+                                            <td className="text-end">{formatAmount(item.credit)}</td>
                                         </tr>
-                                    );
-                                })}
-                                {(!selectedGroup || (!partyLoading && !partyError)) && (!paginatedData || paginatedData.length === 0) && (
+                                    ))
+                                ) : (
                                     <tr>
-                                        <td colSpan="3" className="text-center p-4">No data available</td>
+                                        <td colSpan="4" className="text-center py-5">
+                                            <div className="text-muted">
+                                                <i className="ri-search-line fs-2 d-block mb-2" />
+                                                {selectedGroup ? 'No parties found' : 'No groups found'}
+                                            </div>
+                                        </td>
                                     </tr>
                                 )}
                             </tbody>
                         </Table>
                     </div>
 
-                    {totalItems > itemsPerPage && (selectedGroup || topLimit > itemsPerPage) && (
-                        <div className="align-items-center mt-3 pt-1 justify-content-between d-flex">
-                            <div className="flex-shrink-0">
-                                <div className="text-muted fs-12">
-                                    Showing <span className="fw-semibold">{paginatedData.length}</span> of <span className="fw-semibold">{totalItems}</span> Results
-                                </div>
-                            </div>
-                            <Pagination className="pagination-separated pagination-sm mb-0">
-                                <PaginationItem disabled={currentPage === 1}>
-                                    <PaginationLink previous onClick={() => handlePageChange(currentPage - 1)} />
-                                </PaginationItem>
-                                
-                                {(() => {
-                                    const maxVisiblePages = 5;
-                                    let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
-                                    let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
-                                    
-                                    if (endPage - startPage + 1 < maxVisiblePages) {
-                                        startPage = Math.max(1, endPage - maxVisiblePages + 1);
-                                    }
-
-                                    const pages = [];
-                                    for (let i = startPage; i <= endPage; i++) {
-                                        pages.push(i);
-                                    }
-                                    return pages.map(page => (
-                                        <PaginationItem key={page} active={currentPage === page}>
-                                            <PaginationLink onClick={() => handlePageChange(page)}>
-                                                {page}
-                                            </PaginationLink>
-                                        </PaginationItem>
-                                    ));
-                                })()}
-
-                                <PaginationItem disabled={currentPage === totalPages}>
-                                    <PaginationLink next onClick={() => handlePageChange(currentPage + 1)} />
-                                </PaginationItem>
-                            </Pagination>
-                        </div>
-                    )}
-                </CardBody>
-            </Card>
-        </Col>
+                    <div className="top-clients-modal-footer d-flex justify-content-between align-items-center mt-3 pt-3">
+                        <span className="text-muted fs-12">
+                            Showing {modalData.length} records
+                        </span>
+                        <Button color="light" size="sm" onClick={toggleModal}>
+                            Close
+                        </Button>
+                    </div>
+                </ModalBody>
+            </Modal>
+        </>
     );
 };
 

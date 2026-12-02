@@ -192,7 +192,7 @@ export default function SalePurComparDatewise() {
 
   // Lifted Pagination State
   const [currentPage, setCurrentPage] = useState(1);
-  const [rowsPerPage, setRowsPerPage] = useState(100);
+  const [rowsPerPage, setRowsPerPage] = useState(1000);
   const [totalEntries, setTotalEntries] = useState(0);
   const [compareMode, setCompareMode] = useState("sameDate");
   const [companyInfo, setCompanyInfo] = useState(null);

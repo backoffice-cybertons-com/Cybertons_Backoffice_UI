@@ -46,20 +46,18 @@ const getAlertBadge = (row) => {
 };
 
 const BelowPriceSalesReport = () => {
-    document.title = 'Below Price Sales Report | SoftBook';
+    document.title = 'Below Price Sales Report | BookSoft';
 
     const today = new Date();
     const firstOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 
-    const [fromDate, setFromDate] = useState(formatLocalYMD(firstOfMonth));
+    const [fromDate, setFromDate] = useState(formatLocalYMD(firstOfMonth)); 
     const [toDate, setToDate] = useState(formatLocalYMD(today));
     const [filterType, setFilterType] = useState('all');
-    const [reportData, setReportData] = useState([]);
+    const [reportData, setReportData] = useState(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [query, setQuery] = useState('');
-
-    const companyName = secureStorage.getPlain('companyName') || secureStorage.getPlain('CompanyName') || 'SoftBook';
 
     const fetchReport = async () => {
         if (!fromDate || !toDate) {
@@ -156,15 +154,22 @@ const BelowPriceSalesReport = () => {
                             </Col>
                         </Row>
 
-                        {error && <div className="alert alert-danger py-2">{error}</div>}
+                        {/* {error && <div className="alert alert-danger py-2">{error}</div>}
 
                         <div className="d-flex flex-wrap gap-2 mb-3">
                             <Badge color="soft-danger" className="fs-12">Below Cost Lines: {totals.belowCost}</Badge>
                             <Badge color="soft-warning" className="fs-12">Below Sale Price Lines: {totals.belowSale}</Badge>
                             <Badge color="soft-primary" className="fs-12">Total Lines: {shownRows.length}</Badge>
-                        </div>
+                        </div> */}
 
-                        <div className="table-responsive">
+                    </CardBody>
+                </Card>
+
+{reportData && (
+    <>
+    <HeaderForAllRpt reportName="Below Price Sales Report" />
+                
+                <div className="table-responsive">
                             <Table className="table-bordered table-hover align-middle mb-0">
                                 <thead className="table-light">
                                     <tr>
@@ -232,11 +237,12 @@ const BelowPriceSalesReport = () => {
                                 )}
                             </Table>
                         </div>
-                    </CardBody>
-                </Card>
-
-                <HeaderForAllRpt companyName={companyName} reportTitle="Below Price Sales Report" />
                 <FooterForAllRpt />
+                </>
+                )}
+                
+
+
             </Container>
         </div>
     );

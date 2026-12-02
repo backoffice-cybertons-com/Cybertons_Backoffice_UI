@@ -30,12 +30,20 @@ const selectLayoutProperties = createSelector(selectLayoutState, (layout) => ({
 
 const api = new APIClient();
 
+const isHighRiskOutstanding = (row) => {
+  if (row?.subRows) return false;
+  const outstanding = Number(row.outstanding ?? row.Outstanding ?? 0);
+  const lastSaleDays = Number(row.lastSaleDay ?? row.LastSaleDay ?? 0);
+  return outstanding > 50000 && lastSaleDays > 2;
+};
+
 const PayebleReceivableReport = () => {
   const { layoutModeType } = useSelector(selectLayoutProperties);
   const isDarkMode = layoutModeType === "dark";
 
   const companyId = localStorage.getItem("companyId");
   const [companyInfo, setCompanyInfo] = useState(null);
+  const [searchParty, setSearchParty] = useState("");
 
   const [partys, setPartys] = useState([]);
   const [selectedParty, setSelectedParty] = useState([]);
@@ -47,7 +55,7 @@ const PayebleReceivableReport = () => {
     { value: "Customer", label: "Customer" },
     { value: "Vendor", label: "Vendor" },
   ];
-
+  const [showZeroOutstanding, setShowZeroOutstanding] = useState(true);
   const [selectedPartyType, setSelectedPartyType] = useState(
     partyTypeOptions[0], // default Customer
   );
@@ -243,7 +251,7 @@ const PayebleReceivableReport = () => {
 
   // Lifted Pagination State
   const [currentPage, setCurrentPage] = useState(1);
-  const [rowsPerPage, setRowsPerPage] = useState(100);
+  const [rowsPerPage, setRowsPerPage] = useState(1000);
   const [totalEntries, setTotalEntries] = useState(0);
 
   // Drill Down State
@@ -284,6 +292,10 @@ const PayebleReceivableReport = () => {
                 <th className="text-end">Weekly Term</th>
                 <th className="text-end">Monthly Avg</th>
                 <th className="text-end">Monthly Term</th>
+
+                <th className="text-end">LastSaleDays</th>
+
+
               </tr>
             </thead>
             <tbody>
@@ -335,7 +347,19 @@ const PayebleReceivableReport = () => {
                     <td>{sub.zoneName || sub.ZoneName}</td>
                     <td>{sub.sumulIncharge || sub.SumulIncharge}</td>
                     <td>{sub.transporterName || sub.TransporterName}</td>
-                    <td className="text-end">
+                    {/* <td className="text-end">
+                      {subOut.toLocaleString("en-IN", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </td> */}
+                    <td
+                      className={`text-end${
+                        isHighRiskOutstanding(sub)
+                          ? " payrec-os-alert"
+                          : ""
+                      }`}
+                    >
                       {subOut.toLocaleString("en-IN", {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
@@ -365,6 +389,9 @@ const PayebleReceivableReport = () => {
                         minimumFractionDigits: 3,
                         maximumFractionDigits: 3,
                       })}
+                    </td>
+                    <td className="text-end">
+                      {sub.lastSaleDay ?? sub.LastSaleDay ?? ""}
                     </td>
                   </tr>
                 );
@@ -456,6 +483,11 @@ const PayebleReceivableReport = () => {
       { accessor: "terms", label: "Weekly Term" },
       { accessor: "monthly", label: "Monthly Avg" },
       { accessor: "monthlyTerm", label: "Monthly Term" },
+      {
+        accessor: "lastSaleDay",
+        label: "LastSaleDays",
+        accessorFn: (row) => row.lastSaleDay ?? row.LastSaleDay ?? "",
+      },
     );
 
     return cols;
@@ -612,6 +644,8 @@ const PayebleReceivableReport = () => {
         align: "right",
         sortType: "number",
         totalType: "sum",
+        cellClassName: (row) =>
+          isHighRiskOutstanding(row) ? "payrec-os-alert" : "",
       },
       {
         key: "creditDebit",
@@ -651,6 +685,19 @@ const PayebleReceivableReport = () => {
         align: "right",
         sortType: "number",
         totalFn: (t) => (t.monthly > 0 ? t.outstanding / t.monthly : 0),
+      },
+      {
+        key: "lastSaleDay",
+        label: "LastSaleDays",
+        width: "120px",
+        align: "right",
+        sortType: "number",
+        totalType: "none",
+        cell: (row) => {
+          if (row.subRows) return "";
+          const value = row.lastSaleDay ?? row.LastSaleDay;
+          return value === null || value === undefined || value === "" ? "" : value;
+        },
       },
     );
 
@@ -701,6 +748,12 @@ const PayebleReceivableReport = () => {
     }
   };
 
+  const filteredData = showZeroOutstanding
+    ? processedData
+    : processedData.filter(
+      item => Number(item.outstanding) !== 0
+    );
+
   document.title = "Payable Receivable Report | BookSoft";
 
   return (
@@ -720,7 +773,7 @@ const PayebleReceivableReport = () => {
           <Card className="mb-3 payrec-filter-card">
             <CardBody>
               <Row className="g-3">
-                <Col xs={12} md={6} xl={3}>
+                <Col xs={12} md={6} xl={2}>
                   <Label>Party Type</Label>
                   <Select
                     value={selectedPartyType}
@@ -771,10 +824,17 @@ const PayebleReceivableReport = () => {
                     menuPortalTarget={document.body}
                     menuPosition="fixed"
                     styles={multiFilterSelectStyles}
+
+                    inputValue={searchParty}
+                    onInputChange={(value, actionMeta) => {
+                      if (actionMeta.action === "input-change") {
+                        setSearchParty(value);
+                      }
+                    }}
                   />
                 </Col>
 
-                <Col xs={12} md={6} xl={3}>
+                <Col xs={12} md={6} xl={2}>
                   <Label>As Of Date</Label>
                   <Input
                     type="date"
@@ -783,7 +843,7 @@ const PayebleReceivableReport = () => {
                   />
                 </Col>
 
-                <Col xs={12} md={6} xl={3}>
+                <Col xs={12} md={6} xl={2}>
                   <Label>Group By</Label>
                   <Select
                     value={selectedGroupBy}
@@ -828,7 +888,27 @@ const PayebleReceivableReport = () => {
                       }}
                     />
                   </Col>
+
                 )}
+
+                <Col xs={12} md={6} xl={3}>
+                  <div className="d-flex align-items-center mt-4">
+                    <div className="form-check form-switch mt-3">
+                      <Input
+                        type="switch"
+                        id="showZeroOutstanding"
+                        checked={showZeroOutstanding}
+                        onChange={(e) => setShowZeroOutstanding(e.target.checked)}
+                      />
+                      <Label
+                        className="form-check-label"
+                        htmlFor="showZeroOutstanding"
+                      >
+                        Show Zero Outstanding
+                      </Label>
+                    </div>
+                  </div>
+                </Col>
               </Row>
               <Row className="mt-3 align-items-center">
                 <Col md={8}>
@@ -921,8 +1001,8 @@ const PayebleReceivableReport = () => {
                     columns={exportColumns}
                     headerRows={headerRows}
                     fileName={`Payable_Receivable_Report${selectedGroupBy && selectedGroupBy.value !== "none"
-                        ? `_Grouped_By_${selectedGroupBy.value}`
-                        : ""
+                      ? `_Grouped_By_${selectedGroupBy.value}`
+                      : ""
                       }`}
                     iconOnly
                   />
@@ -930,6 +1010,7 @@ const PayebleReceivableReport = () => {
               </Row>
             </CardBody>
           </Card>
+
           {(processedData.length > 0 || loading || generated) && (
             <Card className="payrec-report-card">
               {/*COMMON HEADER */}
@@ -941,13 +1022,13 @@ const PayebleReceivableReport = () => {
                 <CommonTable
                   ref={tableRef}
                   columns={columns}
-                  data={processedData}
+                  data={filteredData}
                   currentPage={currentPage}
                   rowsPerPage={rowsPerPage}
                   loading={loading}
                   isDark={isDarkMode}
                   autoHeight={true}
-                  minWidth="1600px"
+                  minWidth="1720px"
                   showTotals
                   expandedRowIds={expandedRows}
                   renderExpandedRow={renderExpandedRow}

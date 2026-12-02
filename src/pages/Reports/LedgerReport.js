@@ -196,6 +196,8 @@ const LedgerReport = () => {
   }, []);
 
   const fetchReport = async (modeOverride = null, overrides = null) => {
+    debugger;
+
     const account = overrides?.account || selectedAccount;
     const from = overrides?.fromDate || fromDate;
     const to = overrides?.toDate || toDate;
@@ -561,8 +563,8 @@ const LedgerReport = () => {
           c(
             d
               ? (isDetailed
-                  ? `${d.description || ""}${d.invDescription ? `\n(${d.invDescription})` : ""}`
-                  : "")
+                ? `${d.description || ""}${d.invDescription ? `\n(${d.invDescription})` : ""}`
+                : "")
               : ""
           ),
           d ? money(isDetailed ? d.debit : d.resDebit, S.num) : c("", S.num),
@@ -574,8 +576,8 @@ const LedgerReport = () => {
           c(
             c_
               ? (isDetailed
-                  ? `${c_.description || ""}${c_.invDescription ? `\n${c_.invDescription}` : ""}`
-                  : "")
+                ? `${c_.description || ""}${c_.invDescription ? `\n${c_.invDescription}` : ""}`
+                : "")
               : ""
           ),
           c_ ? money(isDetailed ? c_.credit : c_.resCredit, S.num) : c("", S.num),
@@ -828,7 +830,11 @@ const LedgerReport = () => {
               </Row>
             </CardBody>
           </Card>
-
+          {error && (
+            <div className="text-danger mt-1">
+              {error}
+            </div>
+          )}
           {loading && (
             <Card>
               <CardBody className="py-5 text-center">
@@ -1049,7 +1055,7 @@ const LedgerReport = () => {
                               <td className="text-wrap">{e.description}
                                 {e.invDescription && (
                                   <small className="text-muted ms-2">
-                                       {e.invDescription}
+                                    {e.invDescription}
                                   </small>
                                 )}
 
