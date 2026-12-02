@@ -901,6 +901,8 @@ const DashboardMain = () => {
           <Row className="mt-4">
             <TopClients
               topClientsData={dashboardData?.top_clients}
+              fromDate={dashboardRange.fromDate}
+              toDate={dashboardRange.toDate}
               loading={showInitialLoader}
             />
 
@@ -957,12 +959,15 @@ const DashboardMain = () => {
             <OutstandingNoInvoice
               outstandingData={dashboardData?.outstanding_no_invoice}
               periodLabel={getPeriodLabel()}
+              fromDate={dashboardRange.fromDate}
+              toDate={dashboardRange.toDate}
               loading={showInitialLoader}
             />
 
           <OutstandingWeeklyTerms
               outstandingWeeklyTermsData={dashboardData?.outstanding_weekly_terms}
               asOfDate={dashboardRange.toDate}
+              fromDate={dashboardRange.fromDate}
               companyId={companyId}
               loading={showInitialLoader}
             />

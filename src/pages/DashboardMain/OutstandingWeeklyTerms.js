@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { getWeeklyTermsDetails } from '../../helpers/fakebackend_helper';
 import { exportToExcelFrontend } from '../../utils/export/excelExport';
+import { openPartyLedger } from './openPartyLedger';
 import {
     Badge,
     Button,
@@ -72,6 +73,7 @@ const formatAsOfDate = (value) => {
 const OutstandingWeeklyTerms = ({
     outstandingWeeklyTermsData = [],
     asOfDate,
+    fromDate,
     companyId,
     loading = false
 }) => {
@@ -452,7 +454,25 @@ const OutstandingWeeklyTerms = ({
                                             <td className="text-muted">
                                                 {(page - 1) * itemsPerPage + index + 1}
                                             </td>
-                                            <td className="fw-medium">{row.displayName || '—'}</td>
+                                            <td className="fw-medium">
+                                                {row.partyId ? (
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-link p-0 fw-medium text-start"
+                                                        onClick={() => openPartyLedger({
+                                                            partyId: row.partyId,
+                                                            partyName: row.displayName,
+                                                            fromDate,
+                                                            toDate: asOfDate,
+                                                        })}
+                                                        title="Open ledger"
+                                                    >
+                                                        {row.displayName || '—'}
+                                                    </button>
+                                                ) : (
+                                                    row.displayName || '—'
+                                                )}
+                                            </td>
                                             <td>{row.contact || '—'}</td>
                                             <td className={`text-end fw-semibold ${row.outstanding < 0 ? 'text-danger' : ''}`}>
                                                 {formatAmount(row.outstanding)}

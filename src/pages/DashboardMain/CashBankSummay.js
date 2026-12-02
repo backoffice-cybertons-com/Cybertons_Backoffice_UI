@@ -17,6 +17,7 @@ import {
     Button
 } from 'reactstrap';
 import { getCashBankPartyDetails } from '../../helpers/fakebackend_helper';
+import { exportToExcelFrontend } from '../../utils/export/excelExport';
 
 const formatAmount = (value) =>
     `₹${(Number(value) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -148,6 +149,27 @@ const CashBankSummay = ({
         setSearchTerm('');
     };
 
+    const handleExport = () => {
+        const source = selectedGroup ? partyRows : groupData;
+        if (!source.length) return;
+
+        exportToExcelFrontend({
+            data: source.map((item) => ({
+                name: selectedGroup ? getPartyName(item) : getGroupName(item),
+                debit: Number(item.debit || 0),
+                credit: Number(item.credit || 0),
+            })),
+            columns: [
+                { label: selectedGroup ? 'Party Name' : 'Account Group', accessor: 'name' },
+                { label: 'Debit', accessor: 'debit', numFmt: '#,##0.00' },
+                { label: 'Credit', accessor: 'credit', numFmt: '#,##0.00' },
+            ],
+            fileName: selectedGroup ? `Bank_Cash_${selectedGroup.replace(/[^\w+-]+/g, '_')}` : 'Bank_Cash_Summary',
+            sheetName: selectedGroup ? 'Parties' : 'Account Groups',
+            headerRows: [[selectedGroup ? `Bank Cash Summary — ${selectedGroup}` : 'Bank Cash Summary — All']],
+        });
+    };
+
     const handlePartyClick = (item) => {
         if (!item?.partyId && !item?.party_id) return;
 
@@ -263,6 +285,15 @@ const CashBankSummay = ({
                             <Badge color="primary" className="bg-primary-subtle text-primary fs-11">
                                 {Math.min(previewLimit, totalItems)} of {totalItems}
                             </Badge>
+                            <button
+                                type="button"
+                                className="below-price-excel-btn"
+                                title="Export all data"
+                                onClick={handleExport}
+                                disabled={!(selectedGroup ? partyRows.length : groupData.length) || partyLoading}
+                            >
+                                <i className="ri-file-excel-2-fill" />
+                            </button>
 
                             {isCustomLimit && (
                                 <form
@@ -386,6 +417,15 @@ const CashBankSummay = ({
                             <div className="text-muted fs-12 flex-shrink-0">
                                 {modalData.length} of {totalItems} {selectedGroup ? 'parties' : 'groups'}
                             </div>
+                            <button
+                                type="button"
+                                className="below-price-excel-btn"
+                                title="Export all data"
+                                onClick={handleExport}
+                                disabled={!(selectedGroup ? partyRows.length : groupData.length) || partyLoading}
+                            >
+                                <i className="ri-file-excel-2-fill" />
+                            </button>
 
                             <div className="top-clients-search">
                                 <i className="ri-search-line text-muted" />

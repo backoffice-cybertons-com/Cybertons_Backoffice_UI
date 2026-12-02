@@ -180,12 +180,16 @@ import {
     Input,
     Button
 } from 'reactstrap';
+import { exportToExcelFrontend } from '../../utils/export/excelExport';
+import { openPartyLedger } from './openPartyLedger';
 
 const TopClients = ({
     topClientsData = [],
     topLimit = 5,
     onLimitChange,
-    totalCount
+    totalCount,
+    fromDate,
+    toDate
 }) => {
     const [isDropdownOpen, setDropdownOpen] = useState(false);
     const [isModalOpen, setModalOpen] = useState(false);
@@ -266,6 +270,53 @@ const TopClients = ({
         ? 'All Clients'
         : `Top ${selectedLimit} Clients`;
 
+    const getClientName = (item) => item?.client_name || item?.party_name || 'N/A';
+    const getClientId = (item) => item?.party_id ?? item?.partyId ?? item?.client_id ?? item?.clientId;
+
+    const handleClientClick = (item) => {
+        openPartyLedger({
+            partyId: getClientId(item),
+            partyName: getClientName(item),
+            fromDate,
+            toDate,
+        });
+    };
+
+    const renderClientName = (item) => {
+        const name = getClientName(item);
+        if (!getClientId(item)) return name;
+        return (
+            <button
+                type="button"
+                className="btn btn-link p-0 fw-medium text-start"
+                onClick={() => handleClientClick(item)}
+                title="Open ledger"
+            >
+                {name}
+            </button>
+        );
+    };
+
+    const handleExport = () => {
+        if (!topClientsData.length) return;
+
+        exportToExcelFrontend({
+            data: topClientsData.map((item) => ({
+                clientName: getClientName(item),
+                totalSales: Number(item.total_sales || 0),
+                contribution: Number(item.contribution_percent || 0),
+            })),
+            columns: [
+                { label: 'Client Name', accessor: 'clientName' },
+                { label: 'Total Sales', accessor: 'totalSales', numFmt: '#,##0.00' },
+                { label: 'Contribution %', accessor: 'contribution', numFmt: '0.00' },
+            ],
+            fileName: 'Top_Clients',
+            sheetName: 'Top Clients',
+            headerRows: [['Top Clients — All']],
+        });
+    };
+
     // Reusable preview table rows
     const renderPreviewRows = () => {
         if (!previewData.length) {
@@ -281,7 +332,7 @@ const TopClients = ({
         return previewData.map((item, index) => (
             <tr key={item.party_id ?? item.client_id ?? index}>
                 <td className="fw-medium">
-                    {item.client_name || item.party_name || 'N/A'}
+                    {renderClientName(item)}
                 </td>
 
                 <td className="text-end">
@@ -319,6 +370,15 @@ const TopClients = ({
                             >
                                 {Math.min(previewLimit, totalItems)} of {totalItems}
                             </Badge>
+                            <button
+                                type="button"
+                                className="below-price-excel-btn"
+                                title="Export all clients"
+                                onClick={handleExport}
+                                disabled={!topClientsData.length}
+                            >
+                                <i className="ri-file-excel-2-fill" />
+                            </button>
 
                             {isCustomLimit && (
                                 <form
@@ -454,6 +514,15 @@ const TopClients = ({
                             <div className="text-muted fs-12 flex-shrink-0">
                                 {modalData.length} of {totalItems} clients
                             </div>
+                            <button
+                                type="button"
+                                className="below-price-excel-btn"
+                                title="Export all clients"
+                                onClick={handleExport}
+                                disabled={!topClientsData.length}
+                            >
+                                <i className="ri-file-excel-2-fill" />
+                            </button>
 
                             <div className="top-clients-search">
                                 <i className="ri-search-line text-muted" />
@@ -511,9 +580,7 @@ const TopClients = ({
                                             </td>
 
                                             <td className="fw-medium">
-                                                {item.client_name ||
-                                                    item.party_name ||
-                                                    'N/A'}
+                                                {renderClientName(item)}
                                             </td>
 
                                             <td className="text-end">

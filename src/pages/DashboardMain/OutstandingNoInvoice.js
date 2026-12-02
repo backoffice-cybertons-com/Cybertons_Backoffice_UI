@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { exportToExcelFrontend } from '../../utils/export/excelExport';
+import { openPartyLedger } from './openPartyLedger';
 import {
     Badge,
     Button,
@@ -22,7 +23,7 @@ import {
 const formatAmt = (v) =>
     Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-const OutstandingNoInvoice = ({ outstandingData, periodLabel, loading }) => {
+const OutstandingNoInvoice = ({ outstandingData, periodLabel, loading, fromDate, toDate }) => {
     const [isDropdownOpen, setDropdownOpen] = useState(false);
     const [isModalOpen, setModalOpen] = useState(false);
     const [selectedLimit, setSelectedLimit] = useState('all');
@@ -73,6 +74,26 @@ const OutstandingNoInvoice = ({ outstandingData, periodLabel, loading }) => {
         setSearchTerm('');
         setDropdownOpen(false);
         setModalOpen(true);
+    };
+
+    const renderPartyName = (row) => {
+        const name = row.partyName || '—';
+        if (!row.partyId) return name;
+        return (
+            <button
+                type="button"
+                className="btn btn-link p-0 fw-medium text-start"
+                onClick={() => openPartyLedger({
+                    partyId: row.partyId,
+                    partyName: row.partyName,
+                    fromDate,
+                    toDate,
+                })}
+                title="Open ledger"
+            >
+                {name}
+            </button>
+        );
     };
 
     const handleExport = () => {
@@ -130,7 +151,7 @@ const OutstandingNoInvoice = ({ outstandingData, periodLabel, loading }) => {
 
         return previewData.map((row) => (
             <tr key={row.partyId}>
-                <td className="fw-medium">{row.partyName || '—'}</td>
+                <td className="fw-medium">{renderPartyName(row)}</td>
                 <td>{row.phone || '—'}</td>
                 <td className="text-end fw-semibold text-danger">
                     ₹{formatAmt(row.outstanding)}
@@ -300,7 +321,7 @@ const OutstandingNoInvoice = ({ outstandingData, periodLabel, loading }) => {
                                     modalData.map((row, index) => (
                                         <tr key={row.partyId ?? index}>
                                             <td className="text-muted">{index + 1}</td>
-                                            <td className="fw-medium">{row.partyName || '—'}</td>
+                                            <td className="fw-medium">{renderPartyName(row)}</td>
                                             <td>{row.phone || '—'}</td>
                                             <td className="text-end fw-semibold text-danger">
                                                 ₹{formatAmt(row.outstanding)}
