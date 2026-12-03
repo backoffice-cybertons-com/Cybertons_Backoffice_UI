@@ -1,4 +1,7 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { useSelector } from 'react-redux';
+import CommonTable from '../../Components/Common/CommonTable';
+import '../../Components/Common/CommonTable.css';
 import {
     Card,
     CardBody,
@@ -46,6 +49,9 @@ const CashBankSummay = ({
     const [partyRows, setPartyRows] = useState([]);
     const [partyLoading, setPartyLoading] = useState(false);
     const [partyError, setPartyError] = useState('');
+
+    const tableRef = useRef(null);
+    const isDark = useSelector((state) => state.Layout?.layoutModeType) === 'dark';
 
     const previewLimit = 5;
     const groupData = topClientsData || [];
@@ -98,17 +104,24 @@ const CashBankSummay = ({
     const previewData = useMemo(() => listSource.slice(0, previewLimit), [listSource]);
 
     const modalData = useMemo(() => {
-        const data = selectedLimit === 'all'
+        const sliced = selectedLimit === 'all'
             ? listSource
             : listSource.slice(0, Number(selectedLimit));
 
-        if (!searchTerm.trim()) return data;
+        const mapped = sliced.map((item) => ({
+            name: selectedGroup ? getPartyName(item) : getGroupName(item),
+            debit: Number(item.debit || 0),
+            credit: Number(item.credit || 0),
+            partyId: item.partyId || item.party_id,
+            partyName: getPartyName(item),
+            accountGroup: item.account_group || item.accountGroup || item.party_name,
+            isParty: Boolean(selectedGroup),
+        }));
+
+        if (!searchTerm.trim()) return mapped;
 
         const search = searchTerm.toLowerCase();
-        return data.filter((item) => {
-            const name = selectedGroup ? getPartyName(item) : getGroupName(item);
-            return name.toLowerCase().includes(search);
-        });
+        return mapped.filter((item) => item.name.toLowerCase().includes(search));
     }, [listSource, selectedLimit, searchTerm, selectedGroup]);
 
     const toggleDropdown = () => setDropdownOpen((prev) => !prev);
@@ -150,12 +163,14 @@ const CashBankSummay = ({
     };
 
     const handleExport = () => {
-        const source = selectedGroup ? partyRows : groupData;
+        const source = isModalOpen
+            ? (tableRef.current?.getSortedData?.() ?? modalData)
+            : (selectedGroup ? partyRows : groupData);
         if (!source.length) return;
 
         exportToExcelFrontend({
             data: source.map((item) => ({
-                name: selectedGroup ? getPartyName(item) : getGroupName(item),
+                name: item.name ?? (selectedGroup ? getPartyName(item) : getGroupName(item)),
                 debit: Number(item.debit || 0),
                 credit: Number(item.credit || 0),
             })),
@@ -223,6 +238,61 @@ const CashBankSummay = ({
             </button>
         );
     };
+
+    const columns = useMemo(() => [
+        {
+            key: 'name',
+            label: selectedGroup ? 'Party Name' : 'Account Group',
+            width: '50%',
+            sortType: 'string',
+            totalType: 'none',
+            cell: (row) => {
+                if (row.isParty) {
+                    return (
+                        <button
+                            type="button"
+                            className="btn btn-link p-0 fw-medium text-start"
+                            onClick={() => handlePartyClick(row)}
+                        >
+                            {row.name}
+                        </button>
+                    );
+                }
+
+                if (isNonClickableGroup(row.name)) {
+                    return <span>{row.name}</span>;
+                }
+
+                return (
+                    <button
+                        type="button"
+                        className="btn btn-link p-0 fw-medium text-start"
+                        onClick={() => handleGroupClick({ account_group: row.accountGroup })}
+                    >
+                        {row.name}
+                    </button>
+                );
+            },
+        },
+        {
+            key: 'debit',
+            label: 'Debit',
+            width: '25%',
+            align: 'right',
+            sortType: 'number',
+            decimals: 2,
+            cell: (row) => formatAmount(row.debit),
+        },
+        {
+            key: 'credit',
+            label: 'Credit',
+            width: '25%',
+            align: 'right',
+            sortType: 'number',
+            decimals: 2,
+            cell: (row) => formatAmount(row.credit),
+        },
+    ], [selectedGroup]);
 
     const renderPreviewRows = () => {
         if (selectedGroup && partyLoading) {
@@ -451,55 +521,23 @@ const CashBankSummay = ({
                 </ModalHeader>
 
                 <ModalBody>
-                    <div className="top-clients-table-wrapper">
-                        <Table
-                            hover
-                            responsive
-                            className="table align-middle table-nowrap mb-0 top-clients-table"
-                        >
-                            <thead>
-                                <tr>
-                                    <th style={{ width: '55px' }}>#</th>
-                                    <th>{selectedGroup ? 'Party Name' : 'Account Group'}</th>
-                                    <th className="text-end">Debit</th>
-                                    <th className="text-end">Credit</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {selectedGroup && partyLoading ? (
-                                    <tr>
-                                        <td colSpan="4" className="text-center py-5 text-muted">
-                                            Loading parties...
-                                        </td>
-                                    </tr>
-                                ) : selectedGroup && partyError ? (
-                                    <tr>
-                                        <td colSpan="4" className="text-center py-5 text-danger">
-                                            {partyError}
-                                        </td>
-                                    </tr>
-                                ) : modalData.length > 0 ? (
-                                    modalData.map((item, index) => (
-                                        <tr key={item.partyId || item.party_id || index}>
-                                            <td className="text-muted">{index + 1}</td>
-                                            <td className="fw-medium">{renderNameCell(item)}</td>
-                                            <td className="text-end">{formatAmount(item.debit)}</td>
-                                            <td className="text-end">{formatAmount(item.credit)}</td>
-                                        </tr>
-                                    ))
-                                ) : (
-                                    <tr>
-                                        <td colSpan="4" className="text-center py-5">
-                                            <div className="text-muted">
-                                                <i className="ri-search-line fs-2 d-block mb-2" />
-                                                {selectedGroup ? 'No parties found' : 'No groups found'}
-                                            </div>
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </Table>
-                    </div>
+                    {partyError ? (
+                        <div className="text-center text-danger py-5">
+                            <i className="ri-error-warning-line fs-2 d-block mb-2" />
+                            {partyError}
+                        </div>
+                    ) : (
+                        <CommonTable
+                            ref={tableRef}
+                            columns={columns}
+                            data={modalData}
+                            loading={Boolean(selectedGroup && partyLoading)}
+                            isDark={isDark}
+                            maxHeight="50vh"
+                            minWidth="100%"
+                            showTotals
+                        />
+                    )}
 
                     <div className="top-clients-modal-footer d-flex justify-content-between align-items-center mt-3 pt-3">
                         <span className="text-muted fs-12">

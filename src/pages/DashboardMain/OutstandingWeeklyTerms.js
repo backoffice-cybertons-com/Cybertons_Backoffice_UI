@@ -1,7 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import { getWeeklyTermsDetails } from '../../helpers/fakebackend_helper';
 import { exportToExcelFrontend } from '../../utils/export/excelExport';
 import { openPartyLedger } from './openPartyLedger';
+import { useSelector } from 'react-redux';
+
+
+import CommonTable from '../../Components/Common/CommonTable';
+import '../../Components/Common/CommonTable.css';
 import {
     Badge,
     Button,
@@ -12,12 +17,7 @@ import {
     Input,
     Modal,
     ModalBody,
-    ModalHeader,
-    Pagination,
-    PaginationItem,
-    PaginationLink,
-    Spinner,
-    Table
+    ModalHeader
 } from 'reactstrap';
 
 const RANGE_ORDER = [
@@ -82,8 +82,9 @@ const OutstandingWeeklyTerms = ({
     const [detailLoading, setDetailLoading] = useState(false);
     const [detailError, setDetailError] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
-    const [currentPage, setCurrentPage] = useState(1);
-    const itemsPerPage = 10;
+
+    const tableRef = useRef(null);
+    const isDark = useSelector((state) => state.Layout?.layoutModeType) === 'dark';
 
     const asOfLabel = formatAsOfDate(asOfDate);
     const source = Array.isArray(outstandingWeeklyTermsData) ? outstandingWeeklyTermsData : [];
@@ -172,15 +173,84 @@ const OutstandingWeeklyTerms = ({
         );
     }, [normalizedRows, searchQuery]);
 
-    const totalPages = Math.max(1, Math.ceil(filteredRows.length / itemsPerPage));
-    const page = Math.min(currentPage, totalPages);
-    const paginatedRows = filteredRows.slice((page - 1) * itemsPerPage, page * itemsPerPage);
     const filteredOutstanding = filteredRows.reduce((sum, row) => sum + row.outstanding, 0);
 
-    const handleExport = () => {
-        if (!filteredRows.length) return;
+    const columns = useMemo(() => [
+        {
+            key: 'displayName',
+            label: 'Party',
+            width: '28%',
+            sortType: 'string',
+            totalType: 'none',
+            cell: (row) => {
+                const name = row.displayName || '—';
+                if (!row.partyId) return name;
+                return (
+                    <button
+                        type="button"
+                        className="btn btn-link p-0 fw-medium text-start"
+                        onClick={() => openPartyLedger({
+                            partyId: row.partyId,
+                            partyName: row.displayName,
+                            fromDate,
+                            toDate: asOfDate,
+                        })}
+                        title="Open ledger"
+                    >
+                        {name}
+                    </button>
+                );
+            },
+        },
+        {
+            key: 'contact',
+            label: 'Contact',
+            width: '18%',
+            sortType: 'string',
+            totalType: 'none',
+            cell: (row) => row.contact || '—',
+        },
+        {
+            key: 'outstanding',
+            label: 'Outstanding',
+            width: '20%',
+            align: 'right',
+            sortType: 'number',
+            decimals: 2,
+            cell: (row) => (
+                <span className={`fw-semibold${row.outstanding < 0 ? ' text-danger' : ''}`}>
+                    {formatAmount(row.outstanding)}
+                </span>
+            ),
+        },
+        {
+            key: 'weekly',
+            label: 'Weekly',
+            width: '16%',
+            align: 'right',
+            sortType: 'number',
+            totalType: 'none',
+            cell: (row) => formatWeekly(row.weekly),
+        },
+        {
+            key: 'terms',
+            label: 'Terms',
+            width: '18%',
+            sortType: 'string',
+            totalType: 'none',
+            cell: (row) => (
+                <span className="badge bg-light text-muted fw-medium">
+                    {row.terms || '—'}
+                </span>
+            ),
+        },
+    ], [asOfDate, fromDate]);
 
-        const exportRows = filteredRows.map((row) => {
+    const handleExport = () => {
+        const exportSource = tableRef.current?.getSortedData?.() ?? filteredRows;
+        if (!exportSource.length) return;
+
+        const exportRows = exportSource.map((row) => {
             const weeklyNumber = Number(row.weekly);
             const weeklyIsNumber = row.weekly !== null && row.weekly !== undefined && row.weekly !== '' && Number.isFinite(weeklyNumber);
             return {
@@ -221,12 +291,10 @@ const OutstandingWeeklyTerms = ({
         setDetailRows([]);
         setDetailError('');
         setSearchQuery('');
-        setCurrentPage(1);
     };
 
     const openRange = (termsRange) => {
         setSearchQuery('');
-        setCurrentPage(1);
         setDetailRows([]);
         setDetailError('');
         setSelectedRange(termsRange);
@@ -354,7 +422,7 @@ const OutstandingWeeklyTerms = ({
                 centered
                 size="lg"
                 scrollable
-                modalClassName="top-clients-modal"
+                modalClassName="top-clients-modal owt-detail-modal"
                 contentClassName="border-0 shadow-lg"
             >
                 <ModalHeader toggle={closeModal} className="top-clients-modal-header">
@@ -399,19 +467,13 @@ const OutstandingWeeklyTerms = ({
                                     bsSize="sm"
                                     placeholder="Search name or contact..."
                                     value={searchQuery}
-                                    onChange={(event) => {
-                                        setSearchQuery(event.target.value);
-                                        setCurrentPage(1);
-                                    }}
+                                    onChange={(event) => setSearchQuery(event.target.value)}
                                 />
                                 {searchQuery && (
                                     <button
                                         type="button"
                                         className="btn btn-link text-muted p-0"
-                                        onClick={() => {
-                                            setSearchQuery('');
-                                            setCurrentPage(1);
-                                        }}
+                                        onClick={() => setSearchQuery('')}
                                     >
                                         <i className="ri-close-line" />
                                     </button>
@@ -421,121 +483,31 @@ const OutstandingWeeklyTerms = ({
                     </div>
                 </ModalHeader>
                 <ModalBody>
-                    <div className="top-clients-table-wrapper">
-                        {detailLoading ? (
-                            <div className="text-center py-5">
-                                <Spinner color="primary" size="sm" />
-                                <div className="text-muted mt-2 fs-12">Loading parties...</div>
-                            </div>
-                        ) : detailError ? (
-                            <div className="text-center text-danger py-5">
-                                <i className="ri-error-warning-line fs-2 d-block mb-2" />
-                                {detailError}
-                            </div>
-                        ) : (
-                            <Table
-                                hover
-                                responsive
-                                className="table align-middle table-nowrap mb-0 top-clients-table"
-                            >
-                                <thead>
-                                    <tr>
-                                        <th style={{ width: '55px' }}>#</th>
-                                        <th>Party</th>
-                                        <th>Contact</th>
-                                        <th className="text-end">Outstanding</th>
-                                        <th className="text-end">Weekly</th>
-                                        <th>Terms</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {paginatedRows.length > 0 ? paginatedRows.map((row, index) => (
-                                        <tr key={row.partyId || row.displayName}>
-                                            <td className="text-muted">
-                                                {(page - 1) * itemsPerPage + index + 1}
-                                            </td>
-                                            <td className="fw-medium">
-                                                {row.partyId ? (
-                                                    <button
-                                                        type="button"
-                                                        className="btn btn-link p-0 fw-medium text-start"
-                                                        onClick={() => openPartyLedger({
-                                                            partyId: row.partyId,
-                                                            partyName: row.displayName,
-                                                            fromDate,
-                                                            toDate: asOfDate,
-                                                        })}
-                                                        title="Open ledger"
-                                                    >
-                                                        {row.displayName || '—'}
-                                                    </button>
-                                                ) : (
-                                                    row.displayName || '—'
-                                                )}
-                                            </td>
-                                            <td>{row.contact || '—'}</td>
-                                            <td className={`text-end fw-semibold ${row.outstanding < 0 ? 'text-danger' : ''}`}>
-                                                {formatAmount(row.outstanding)}
-                                            </td>
-                                            <td className="text-end">{formatWeekly(row.weekly)}</td>
-                                            <td>
-                                                <span className="badge bg-light text-muted fw-medium">
-                                                    {row.terms || '—'}
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    )) : (
-                                        <tr>
-                                            <td colSpan="6" className="text-center py-5">
-                                                <div className="text-muted">
-                                                    <i className="ri-search-line fs-2 d-block mb-2" />
-                                                    {searchQuery
-                                                        ? 'No parties match this search.'
-                                                        : 'No customers in this terms range.'}
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    )}
-                                </tbody>
-                            </Table>
-                        )}
-                    </div>
+                    {detailError ? (
+                        <div className="text-center text-danger py-5">
+                            <i className="ri-error-warning-line fs-2 d-block mb-2" />
+                            {detailError}
+                        </div>
+                    ) : (
+                        <CommonTable
+                            ref={tableRef}
+                            columns={columns}
+                            data={filteredRows}
+                            loading={detailLoading}
+                            isDark={isDark}
+                            maxHeight="50vh"
+                            minWidth="720px"
+                            showTotals
+                        />
+                    )}
 
                     <div className="top-clients-modal-footer d-flex justify-content-between align-items-center mt-3 pt-3 flex-wrap gap-2">
                         <span className="text-muted fs-12">
-                            Showing {paginatedRows.length} of {filteredRows.length} records
+                            Showing {filteredRows.length} records
                         </span>
-                        <div className="d-flex align-items-center gap-2">
-                            {!detailLoading && !detailError && filteredRows.length > itemsPerPage && (
-                                <Pagination size="sm" className="mb-0">
-                                    <PaginationItem disabled={page === 1}>
-                                        <PaginationLink previous onClick={() => setCurrentPage((prev) => prev - 1)} />
-                                    </PaginationItem>
-                                    {Array.from({ length: totalPages }, (_, index) => index + 1)
-                                        .filter((item) => item === 1 || item === totalPages || Math.abs(item - page) <= 1)
-                                        .map((item, index, list) => (
-                                            <React.Fragment key={item}>
-                                                {index > 0 && list[index - 1] !== item - 1 && (
-                                                    <PaginationItem disabled>
-                                                        <PaginationLink>...</PaginationLink>
-                                                    </PaginationItem>
-                                                )}
-                                                <PaginationItem active={item === page}>
-                                                    <PaginationLink onClick={() => setCurrentPage(item)}>
-                                                        {item}
-                                                    </PaginationLink>
-                                                </PaginationItem>
-                                            </React.Fragment>
-                                        ))}
-                                    <PaginationItem disabled={page === totalPages}>
-                                        <PaginationLink next onClick={() => setCurrentPage((prev) => prev + 1)} />
-                                    </PaginationItem>
-                                </Pagination>
-                            )}
-                            <Button color="light" size="sm" onClick={closeModal}>
-                                Close
-                            </Button>
-                        </div>
+                        <Button color="light" size="sm" onClick={closeModal}>
+                            Close
+                        </Button>
                     </div>
                 </ModalBody>
             </Modal>

@@ -296,7 +296,7 @@ const UserLogs = ({ fromDate, toDate, periodLabel, loading: parentLoading }) => 
 
     return (
         <>
-        <Col xl={4}>
+        <Col xl={3}>
             <Card className="card-height-100 overflow-hidden">
             <CardHeader className="align-items-center d-flex">
     <div className="flex-grow-1 min-w-0">

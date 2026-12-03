@@ -12,8 +12,7 @@ import Flatpickr from "react-flatpickr";
 import "flatpickr/dist/flatpickr.css";
 import BreadCrumb from "../../Components/Common/BreadCrumb";
 import Widgets from "./Widgets";
-import SalesTrendChart from "./SalesTrendChart";
-import BarLineChart from "./BarLineChart";
+import FinancialChartsPanel from "./FinancialChartsPanel";
 import TopClients from "./TopClients";
 import CashBankSummay from "./CashBankSummay";
 import ExpenseBreakdownDonut from "./ExpenseBreakdownDonut";
@@ -849,10 +848,11 @@ const DashboardMain = () => {
             />
           </Row>
 
-          <Row  >
-            <BarLineChart
-              seriesData={dashboardData?.bar_line_graph}
-              kpiTotals={{
+          <Row>
+            <FinancialChartsPanel
+              barLineSeries={dashboardData?.bar_line_graph}
+              salesTrendSeries={dashboardData?.sales_trend}
+              comparisonKpi={{
                 totalSales:
                   dashboardData?.kpi_cards?.total_sales ??
                   dashboardData?.kpi_cards?.totalSales ??
@@ -870,14 +870,7 @@ const DashboardMain = () => {
                   dashboardData?.kpi_cards?.netProfit ??
                   dashboardData?.net_profit,
               }}
-              dataColors='["--vz-primary", "--vz-info", "--vz-warning", "--vz-success"]'
-              filter={filter}
-              loading={showInitialLoader}
-              animateOnLoad={animateOnLoad}
-            />
-            <SalesTrendChart
-              seriesData={dashboardData?.sales_trend}
-              kpiTotals={{
+              overviewKpi={{
                 totalSales:
                   dashboardData?.kpi_cards?.total_sales ??
                   dashboardData?.kpi_cards?.totalSales ??
@@ -891,10 +884,27 @@ const DashboardMain = () => {
                   dashboardData?.kpi_cards?.totalExpense ??
                   dashboardData?.total_expense,
               }}
-              dataColors='["--vz-success", "--vz-warning", "--vz-danger"]'
+              comparisonColors='["--vz-primary", "--vz-info", "--vz-warning", "--vz-success"]'
+              overviewColors='["--vz-success", "--vz-warning", "--vz-danger"]'
               filter={filter}
               loading={showInitialLoader}
               animateOnLoad={animateOnLoad}
+            />
+
+<OutstandingNoInvoice
+              outstandingData={dashboardData?.outstanding_no_invoice}
+              periodLabel={getPeriodLabel()}
+              fromDate={dashboardRange.fromDate}
+              toDate={dashboardRange.toDate}
+              loading={showInitialLoader}
+            />
+
+          <OutstandingWeeklyTerms
+              outstandingWeeklyTermsData={dashboardData?.outstanding_weekly_terms}
+              asOfDate={dashboardRange.toDate}
+              fromDate={dashboardRange.fromDate}
+              companyId={companyId}
+              loading={showInitialLoader}
             />
           </Row>
 
@@ -947,40 +957,21 @@ const DashboardMain = () => {
             />
           </Row>
 
-          <Row className="mt-1">
+          <Row className="mt-1 mb-3">
             <BelowPriceList
               belowPriceData={dashboardData?.below_price_sales}
               periodLabel={getPeriodLabel()}
               loading={showInitialLoader}
             />
-          </Row>
-
-          <Row className="mt-1 mb-3">
-            <OutstandingNoInvoice
-              outstandingData={dashboardData?.outstanding_no_invoice}
-              periodLabel={getPeriodLabel()}
-              fromDate={dashboardRange.fromDate}
-              toDate={dashboardRange.toDate}
-              loading={showInitialLoader}
-            />
-
-          <OutstandingWeeklyTerms
-              outstandingWeeklyTermsData={dashboardData?.outstanding_weekly_terms}
-              asOfDate={dashboardRange.toDate}
-              fromDate={dashboardRange.fromDate}
-              companyId={companyId}
-              loading={showInitialLoader}
-            />
-
- 
             <UserLogs
               fromDate={dashboardRange.fromDate}
               toDate={dashboardRange.toDate}
               periodLabel={getPeriodLabel()}
               loading={showInitialLoader}
             />
-
           </Row>
+
+         
 
 
 

@@ -189,7 +189,7 @@ const BelowPriceList = ({ belowPriceData, periodLabel, loading }) => {
     };
 
     return (
-        <Col xl={12}>
+        <Col xl={9}>
             <Card className="card-height-100 overflow-hidden">
 
 

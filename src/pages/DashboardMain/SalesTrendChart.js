@@ -18,7 +18,7 @@ const formatCompactAmount = (num) => {
     return n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
-const SalesTrendChart = ({ dataColors, seriesData, kpiTotals, filter, loading, animateOnLoad = true }) => {
+const SalesTrendChart = ({ dataColors, seriesData, kpiTotals, filter, loading, animateOnLoad = true, embedded = false }) => {
     const chartColors = getChartColorsArray(dataColors);
 
     // Group daily data into months for THIS_YEAR to avoid duplicate labels
@@ -230,12 +230,7 @@ const SalesTrendChart = ({ dataColors, seriesData, kpiTotals, filter, loading, a
         return "₹ " + toNumber(val).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     };
 
-    return (
-        <Col xl={6}>
-            <Card className="card-height-100">
-                <CardHeader className="align-items-center d-flex">
-                    <h4 className="card-title mb-0 flex-grow-1">Financial Overview</h4>
-                </CardHeader>
+    const chartBody = (
                 <CardBody className="px-0">
                     <ul className="list-inline main-chart text-center mb-0">
                         <li className="list-inline-item chart-border-left me-0 border-0">
@@ -296,6 +291,19 @@ const SalesTrendChart = ({ dataColors, seriesData, kpiTotals, filter, loading, a
                         />
                     </div>
                 </CardBody>
+    );
+
+    if (embedded) {
+        return chartBody;
+    }
+
+    return (
+        <Col xl={6}>
+            <Card className="card-height-100">
+                <CardHeader className="align-items-center d-flex">
+                    <h4 className="card-title mb-0 flex-grow-1">Financial Overview</h4>
+                </CardHeader>
+                {chartBody}
             </Card>
         </Col>
     );

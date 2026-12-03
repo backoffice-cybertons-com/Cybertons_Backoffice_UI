@@ -18,7 +18,7 @@ const formatCompactAmount = (num) => {
     return n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
-const BarLineChart = ({ dataColors, seriesData, kpiTotals, filter, loading, animateOnLoad = true }) => {
+const BarLineChart = ({ dataColors, seriesData, kpiTotals, filter, loading, animateOnLoad = true, embedded = false }) => {
     const chartColors = getChartColorsArray(dataColors);
 
     // ─── Aggregate monthly data for THIS_YEAR (same logic as SalesTrendChart) ───
@@ -259,14 +259,8 @@ const BarLineChart = ({ dataColors, seriesData, kpiTotals, filter, loading, anim
     const fullCurrency = val =>
         "₹ " + toNumber(val).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-    return (
-        <Col xl={6}>
-            <Card className="card-height-100">
-                {/* ── Title ── */}
-                <CardHeader className="border-0 align-items-center d-flex">
-                    <h4 className="card-title mb-0 flex-grow-1">Financial Comparison</h4>
-                </CardHeader>
-
+    const chartBody = (
+        <>
                 {/* ── KPI sub-header row (mirrors ProjectsOverview style) ── */}
                 <CardHeader className="p-0 border-0 bg-light-subtle">
                     <div className="row g-0 text-center">
@@ -345,6 +339,21 @@ const BarLineChart = ({ dataColors, seriesData, kpiTotals, filter, loading, anim
                         />
                     </div>
                 </CardBody>
+        </>
+    );
+
+    if (embedded) {
+        return chartBody;
+    }
+
+    return (
+        <Col xl={4}>
+            <Card className="card-height-100">
+                {/* ── Title ── */}
+                <CardHeader className="border-0 align-items-center d-flex">
+                    <h4 className="card-title mb-0 flex-grow-1">Financial Comparison</h4>
+                </CardHeader>
+                {chartBody}
             </Card>
         </Col>
     );

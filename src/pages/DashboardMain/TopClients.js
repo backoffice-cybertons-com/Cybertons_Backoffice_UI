@@ -125,12 +125,12 @@
 //                                 <PaginationItem disabled={currentPage === 1}>
 //                                     <PaginationLink previous onClick={() => handlePageChange(currentPage - 1)} />
 //                                 </PaginationItem>
-                                
+
 //                                 {(() => {
 //                                     const maxVisiblePages = 5;
 //                                     let startPage = Math.max(1, currentPage - Math.floor(maxVisiblePages / 2));
 //                                     let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
-                                    
+
 //                                     if (endPage - startPage + 1 < maxVisiblePages) {
 //                                         startPage = Math.max(1, endPage - maxVisiblePages + 1);
 //                                     }
@@ -162,7 +162,10 @@
 
 // export default TopClients;
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
+import CommonTable from '../../Components/Common/CommonTable';
+import '../../Components/Common/CommonTable.css';
 import {
     Card,
     CardBody,
@@ -198,6 +201,9 @@ const TopClients = ({
     const [selectedLimit, setSelectedLimit] = useState(topLimit);
     const [searchTerm, setSearchTerm] = useState('');
 
+    const tableRef = useRef(null);
+    const isDark = useSelector((state) => state.Layout?.layoutModeType) === 'dark';
+
     const previewLimit = 5;
     const totalItems = totalCount ?? topClientsData.length;
 
@@ -210,20 +216,24 @@ const TopClients = ({
         return topClientsData.slice(0, previewLimit);
     }, [topClientsData]);
 
-    // Selected records inside modal
+    // Selected records inside modal (normalized for CommonTable)
     const modalData = useMemo(() => {
-        const data = selectedLimit === 'all'
+        const sliced = selectedLimit === 'all'
             ? topClientsData
             : topClientsData.slice(0, Number(selectedLimit));
 
-        if (!searchTerm.trim()) return data;
+        const mapped = sliced.map((item) => ({
+            partyId: item.party_id ?? item.partyId ?? item.client_id ?? item.clientId,
+            clientName: item.client_name || item.party_name || 'N/A',
+            totalSales: Number(item.total_sales || 0),
+            contribution: Number(item.contribution_percent || 0),
+        }));
+
+        if (!searchTerm.trim()) return mapped;
 
         const search = searchTerm.toLowerCase();
-
-        return data.filter(item =>
-            (item.client_name || item.party_name || '')
-                .toLowerCase()
-                .includes(search)
+        return mapped.filter((item) =>
+            item.clientName.toLowerCase().includes(search)
         );
     }, [topClientsData, selectedLimit, searchTerm]);
 
@@ -298,13 +308,17 @@ const TopClients = ({
     };
 
     const handleExport = () => {
-        if (!topClientsData.length) return;
+        const exportSource = isModalOpen
+            ? (tableRef.current?.getSortedData?.() ?? modalData)
+            : topClientsData;
+
+        if (!exportSource.length) return;
 
         exportToExcelFrontend({
-            data: topClientsData.map((item) => ({
-                clientName: getClientName(item),
-                totalSales: Number(item.total_sales || 0),
-                contribution: Number(item.contribution_percent || 0),
+            data: exportSource.map((item) => ({
+                clientName: item.clientName ?? getClientName(item),
+                totalSales: Number(item.totalSales ?? item.total_sales ?? 0),
+                contribution: Number(item.contribution ?? item.contribution_percent ?? 0),
             })),
             columns: [
                 { label: 'Client Name', accessor: 'clientName' },
@@ -313,9 +327,61 @@ const TopClients = ({
             ],
             fileName: 'Top_Clients',
             sheetName: 'Top Clients',
-            headerRows: [['Top Clients — All']],
+            headerRows: [[isModalOpen ? `Top Clients — ${limitLabel}` : 'Top Clients — All']],
         });
     };
+
+    const columns = useMemo(() => [
+        {
+            key: 'clientName',
+            label: 'Client Name',
+            width: '50%',
+            sortType: 'string',
+            totalType: 'none',
+            cell: (row) => {
+                const name = row.clientName || 'N/A';
+                if (!row.partyId) return name;
+                return (
+                    <button
+                        type="button"
+                        className="btn btn-link p-0 fw-medium text-start"
+                        onClick={() => openPartyLedger({
+                            partyId: row.partyId,
+                            partyName: row.clientName,
+                            fromDate,
+                            toDate,
+                        })}
+                        title="Open ledger"
+                    >
+                        {name}
+                    </button>
+                );
+            },
+        },
+        {
+            key: 'totalSales',
+            label: 'Total Sales',
+            width: '25%',
+            align: 'right',
+            sortType: 'number',
+            decimals: 2,
+            cell: (row) => formatCurrency(row.totalSales),
+        },
+        {
+            key: 'contribution',
+            label: 'Contribution',
+            width: '25%',
+            align: 'right',
+            sortType: 'number',
+            totalType: 'none',
+            decimals: 2,
+            cell: (row) => (
+                <span className="badge bg-success-subtle text-success">
+                    {Number(row.contribution || 0).toFixed(2)}%
+                </span>
+            ),
+        },
+    ], [fromDate, toDate]);
 
     // Reusable preview table rows
     const renderPreviewRows = () => {
@@ -355,12 +421,12 @@ const TopClients = ({
 
                     {/* Dashboard Card Header */}
                     <CardHeader className="align-items-center d-flex">
-                    <h4 className="card-title mb-0 flex-grow-1 d-flex align-items-center gap-2">
-    <span className="top-clients-title-icon">
-        <i className="ri-vip-crown-2-line"></i>
-    </span>
-    Top Clients
-</h4>
+                        <h4 className="card-title mb-0 flex-grow-1 d-flex align-items-center gap-2">
+                            <span className="top-clients-title-icon">
+                                <i className="ri-vip-crown-2-line"></i>
+                            </span>
+                            Top Clients
+                        </h4>
 
                         <div className="d-flex align-items-center gap-2">
 
@@ -550,65 +616,15 @@ const TopClients = ({
                 </ModalHeader>
 
                 <ModalBody>
-
-                    {/* Data Table */}
-                    <div className="top-clients-table-wrapper">
-                        <Table
-                            hover
-                            responsive
-                            className="table align-middle table-nowrap mb-0 top-clients-table"
-                        >
-                            <thead>
-                                <tr>
-                                    <th style={{ width: '55px' }}>#</th>
-                                    <th>Client Name</th>
-                                    <th className="text-end">Total Sales</th>
-                                    <th className="text-end">Contribution</th>
-                                </tr>
-                            </thead>
-
-                            <tbody>
-                                {modalData.length > 0 ? (
-                                    modalData.map((item, index) => (
-                                        <tr key={
-                                            item.party_id ??
-                                            item.client_id ??
-                                            index
-                                        }>
-                                            <td className="text-muted">
-                                                {index + 1}
-                                            </td>
-
-                                            <td className="fw-medium">
-                                                {renderClientName(item)}
-                                            </td>
-
-                                            <td className="text-end">
-                                                {formatCurrency(item.total_sales)}
-                                            </td>
-
-                                            <td className="text-end">
-                                                <span className="badge bg-success-subtle text-success">
-                                                    {Number(
-                                                        item.contribution_percent || 0
-                                                    ).toFixed(2)}%
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    ))
-                                ) : (
-                                    <tr>
-                                        <td colSpan="4" className="text-center py-5">
-                                            <div className="text-muted">
-                                                <i className="ri-search-line fs-2 d-block mb-2" />
-                                                No clients found
-                                            </div>
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </Table>
-                    </div>
+                    <CommonTable
+                        ref={tableRef}
+                        columns={columns}
+                        data={modalData}
+                        isDark={isDark}
+                        maxHeight="50vh"
+                        minWidth="100%"
+                        showTotals
+                    />
 
                     {/* Modal Footer */}
                     <div className="top-clients-modal-footer d-flex justify-content-between align-items-center mt-3 pt-3">

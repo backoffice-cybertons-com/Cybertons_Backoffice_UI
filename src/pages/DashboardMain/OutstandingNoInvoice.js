@@ -1,4 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
+import CommonTable from '../../Components/Common/CommonTable';
+import '../../Components/Common/CommonTable.css';
 import { exportToExcelFrontend } from '../../utils/export/excelExport';
 import { openPartyLedger } from './openPartyLedger';
 import {
@@ -24,6 +27,8 @@ const formatAmt = (v) =>
     Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const OutstandingNoInvoice = ({ outstandingData, periodLabel, loading, fromDate, toDate }) => {
+    const tableRef = useRef(null);
+    const isDark = useSelector((state) => state.Layout?.layoutModeType) === 'dark';
     const [isDropdownOpen, setDropdownOpen] = useState(false);
     const [isModalOpen, setModalOpen] = useState(false);
     const [selectedLimit, setSelectedLimit] = useState('all');
@@ -96,8 +101,40 @@ const OutstandingNoInvoice = ({ outstandingData, periodLabel, loading, fromDate,
         );
     };
 
+    const columns = useMemo(() => [
+        {
+            key: 'partyName',
+            label: 'Party Name',
+            width: '46%',
+            sortType: 'string',
+            totalType: 'none',
+            cell: (row) => renderPartyName(row),
+        },
+        {
+            key: 'phone',
+            label: 'Phone',
+            width: '24%',
+            sortType: 'string',
+            totalType: 'none',
+            cell: (row) => row.phone || '—',
+        },
+        {
+            key: 'outstanding',
+            label: 'Outstanding',
+            width: '30%',
+            align: 'right',
+            sortType: 'number',
+            decimals: 2,
+            cell: (row) => (
+                <span className="fw-semibold text-danger">₹{formatAmt(row.outstanding)}</span>
+            ),
+        },
+    ], [fromDate, toDate]);
+
     const handleExport = () => {
-        const exportSource = isModalOpen ? modalData : rows;
+        const exportSource = isModalOpen
+            ? (tableRef.current?.getSortedData?.() ?? modalData)
+            : rows;
         if (!exportSource.length) return;
 
         const exportRows = exportSource.map((row) => ({
@@ -158,61 +195,93 @@ const OutstandingNoInvoice = ({ outstandingData, periodLabel, loading, fromDate,
                 </td>
             </tr>
         ));
+
+
+        
     };
 
     return (
         <>
-            <Col xl={4}>
+            <Col xl={3}>
                 <Card className="card-height-100 overflow-hidden">
-                    <CardHeader className="align-items-center d-flex">
-                        <h4 className="card-title mb-0 flex-grow-1 d-flex align-items-center gap-2">
-                            <span className="top-clients-title-icon">
-                            <i className="ri-file-list-3-line"></i>
-                                                        </span>
-                            Outstanding — No Sales Invoice
-                        </h4>
 
+                    <CardHeader className="outstanding-header">
+
+                        {/* Row 1: Title */}
                         <div className="d-flex align-items-center gap-2">
-                            <Badge color="primary" className="bg-primary-subtle text-primary fs-11">
-                                {Math.min(previewLimit, partyCount)} of {partyCount}
-                            </Badge>
-                            <Badge color="primary" className="fs-11">
-                                Total OS: ₹{formatAmt(totalOutstanding)}
-                            </Badge>
-                            <button
-                                type="button"
-                                className="below-price-excel-btn"
-                                title="Export parties"
-                                onClick={handleExport}
-                                disabled={!rows.length}
-                            >
-                                <i className="ri-file-excel-2-fill" />
-                            </button>
-                            <Dropdown
-                                isOpen={isDropdownOpen}
-                                toggle={toggleDropdown}
-                                className="card-header-dropdown"
-                            >
-                                <DropdownToggle
-                                    tag="button"
+                            <span className="top-clients-title-icon">
+                                <i className="ri-file-list-3-line"></i>
+                            </span>
+
+                            <h4 className="card-title mb-0">
+                                Outstanding
+                            </h4>
+                            <small className="text-muted text-end fs-12">No Sales Invoice</small>
+                            <div className="text-end d-flex align-items-center gap-2 ms-auto">
+                                <button
                                     type="button"
-                                    className="btn btn-link text-muted p-0 border-0 shadow-none"
+                                    className="below-price-excel-btn"
+                                    title="Export parties"
+                                    onClick={handleExport}
+                                    disabled={!rows.length}
                                 >
-                                    <i className="mdi mdi-dots-vertical fs-16" />
-                                </DropdownToggle>
-                                <DropdownMenu end>
-                                    <DropdownItem onClick={() => handleLimitClick(5)}>Top 5</DropdownItem>
-                                    <DropdownItem onClick={() => handleLimitClick(50)}>Top 50</DropdownItem>
-                                    <DropdownItem onClick={() => handleLimitClick(100)}>Top 100</DropdownItem>
-                                    <DropdownItem divider />
-                                    <DropdownItem onClick={() => handleLimitClick('all')}>Show All</DropdownItem>
-                                </DropdownMenu>
-                            </Dropdown>
+                                    <i className="ri-file-excel-2-fill" />
+                                </button>
+
+                                <Dropdown
+                                    isOpen={isDropdownOpen}
+                                    toggle={toggleDropdown}
+                                    className="card-header-dropdown"
+                                >
+                                    <DropdownToggle
+                                        tag="button"
+                                        type="button"
+                                        className="btn btn-link text-muted p-0 border-0 shadow-none"
+                                    >
+                                        <i className="mdi mdi-dots-vertical fs-16" />
+                                    </DropdownToggle>
+
+                                    <DropdownMenu end>
+                                        <DropdownItem onClick={() => handleLimitClick(5)}>
+                                            Top 5
+                                        </DropdownItem>
+                                        <DropdownItem onClick={() => handleLimitClick(50)}>
+                                            Top 50
+                                        </DropdownItem>
+                                        <DropdownItem onClick={() => handleLimitClick(100)}>
+                                            Top 100
+                                        </DropdownItem>
+                                        <DropdownItem divider />
+                                        <DropdownItem onClick={() => handleLimitClick('all')}>
+                                            Show All
+                                        </DropdownItem>
+                                    </DropdownMenu>
+                                </Dropdown>
+                            </div>
                         </div>
+
+                     {/* Row 2: Details */}
+                                {/* Row 2: Details and Actions */}
+                                <div className="outstanding-header-bottom d-flex align-items-center justify-content-end gap-3">
+
+                                    <Badge
+                                        color="primary"
+                                        className="bg-primary-subtle text-primary fs-11"
+                                    >
+                                        {Math.min(previewLimit, partyCount)} of {partyCount}
+                                    </Badge>
+
+                                    <div className="outstanding-total">
+                                        <span>Total OS:</span>
+                                        <strong>₹{formatAmt(totalOutstanding)}</strong>
+                                    </div>
+
+                                </div>
+
                     </CardHeader>
 
                     <CardBody>
-                       
+
                         <div className="table-responsive table-card" style={{ position: 'relative' }}>
                             {loading && (
                                 <div
@@ -302,45 +371,16 @@ const OutstandingNoInvoice = ({ outstandingData, periodLabel, loading, fromDate,
                 </ModalHeader>
 
                 <ModalBody>
-                    <div className="top-clients-table-wrapper">
-                        <Table
-                            hover
-                            responsive
-                            className="table align-middle table-nowrap mb-0 top-clients-table"
-                        >
-                            <thead>
-                                <tr>
-                                    <th style={{ width: '55px' }}>#</th>
-                                    <th>Party Name</th>
-                                    <th>Phone</th>
-                                    <th className="text-end">Outstanding</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {modalData.length > 0 ? (
-                                    modalData.map((row, index) => (
-                                        <tr key={row.partyId ?? index}>
-                                            <td className="text-muted">{index + 1}</td>
-                                            <td className="fw-medium">{renderPartyName(row)}</td>
-                                            <td>{row.phone || '—'}</td>
-                                            <td className="text-end fw-semibold text-danger">
-                                                ₹{formatAmt(row.outstanding)}
-                                            </td>
-                                        </tr>
-                                    ))
-                                ) : (
-                                    <tr>
-                                        <td colSpan="4" className="text-center py-5">
-                                            <div className="text-muted">
-                                                <i className="ri-search-line fs-2 d-block mb-2" />
-                                                No parties found
-                                            </div>
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </Table>
-                    </div>
+                    <CommonTable
+                        ref={tableRef}
+                        columns={columns}
+                        data={modalData}
+                        loading={loading}
+                        isDark={isDark}
+                        maxHeight="50vh"
+                        minWidth="100%"
+                        showTotals
+                    />
 
                     <div className="top-clients-modal-footer d-flex justify-content-between align-items-center mt-3 pt-3">
                         <span className="text-muted fs-12">
