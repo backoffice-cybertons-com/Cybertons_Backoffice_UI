@@ -19,3 +19,10 @@ export const sqlEqualsOrIn = (column, selection) => {
   if (quoted.length === 1) return `${column} = ${quoted[0]}`;
   return `${column} IN (${quoted.join(", ")})`;
 };
+
+export const appendSalespersonTransporterClauses = (conditions, filters) => {
+  const salespersonClause = sqlEqualsOrIn("tsp.salesperson_id", filters?.selectedSalesperson);
+  const transporterClause = sqlEqualsOrIn("tsp.transporter_id", filters?.selectedTransporter);
+  if (salespersonClause) conditions.push(salespersonClause);
+  if (transporterClause) conditions.push(transporterClause);
+};

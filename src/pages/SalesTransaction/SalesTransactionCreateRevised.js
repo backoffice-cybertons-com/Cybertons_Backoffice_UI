@@ -837,6 +837,13 @@ const SalesTransactionCreateRevised = () => {
             validation.setFieldValue("gstNo", gstNo);
             validation.setFieldValue("placeOfSupply", party.placeOfSupply || party.PlaceOfSupply || party.place_of_supply || "");
 
+            if (!skipLineRecalculation) {
+                const partySpId = party.salespersonId || party.SalespersonId || party.salesperson_id;
+                if (partySpId) {
+                    validation.setFieldValue("salespersonId", partySpId);
+                }
+            }
+
             // Fetch Outstanding Balance
             try {
                 const outstandingRaw = await getPartyOutstanding(opt.value);
@@ -1250,7 +1257,7 @@ const SalesTransactionCreateRevised = () => {
                                                 />
                                             </Col>
                                             <Col md={3}>
-                                                <Label>Salesperson</Label>
+                                                <Label>Salesperson Name</Label>
                                                 <Select
                                                     options={salespersons}
                                                     isClearable={!isView}

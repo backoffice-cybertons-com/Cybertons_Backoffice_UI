@@ -18,7 +18,7 @@ import ExportButton from "../../Components/Common/ExportButton";
 import CommonTable from "../../Components/Common/CommonTable";    // ← new
 import "../../Components/Common/CommonTable.css";                 // ← new
 import HeaderForAllRpt from "../../Components/Common/HeaderForAllRpt";
-import { sqlEqualsOrIn } from "./registerFilterSql";
+import { sqlEqualsOrIn, appendSalespersonTransporterClauses } from "./registerFilterSql";
 import FooterForAllRpt from "../../Components/Common/FooterForAllRpt";
 
 /* ── helpers ───────────────────────────────────────────────── */
@@ -230,6 +230,7 @@ const SalePurInvWiseRpt = ({
       if (partyClause) conditions.push(partyClause);
       if (productClause) conditions.push(productClause);
       if (invoiceClause) conditions.push(invoiceClause);
+      appendSalespersonTransporterClauses(conditions, globalFilters);
 
       const whereClause = conditions.length > 0 ? conditions.join(" AND ") : "1=1";
       const currentInvType = forcedInvType || invType;

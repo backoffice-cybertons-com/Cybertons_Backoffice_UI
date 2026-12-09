@@ -10,9 +10,9 @@ import SalePurchaseRegisterPartywise from "./SalePurchaseRegisterPartywise";
 import SalePurchaseRegisterDatewise from "./SalePurchaseRegisterDatewise";
 import SalePurchaseRegisterMonthwise from "./SalePurchaseRegisterMonthWise";
 import SalePurTransactionWiseRpt from "./SalePurTransactionWiseRpt";
-import { sqlEqualsOrIn } from "./registerFilterSql";
+import { sqlEqualsOrIn, appendSalespersonTransporterClauses } from "./registerFilterSql";
 
-const REPORT_TYPE_OPTIONS = [
+const BASE_REPORT_TYPE_OPTIONS = [
   { value: "date", label: "Date Wise" },
   { value: "inv", label: "Invoice Wise" },
   { value: "item", label: "Item Wise" },
@@ -21,10 +21,17 @@ const REPORT_TYPE_OPTIONS = [
   { value: "transaction", label: "Transaction Wise" }
 ];
 
+const SALE_REPORT_TYPE_OPTIONS = [
+  { value: "salesperson", label: "Sales Person Wise" },
+  { value: "transporter", label: "Transporter Wise" },
+];
+
 const REPORT_ENDPOINTS = {
   inv: url.GET_SALE_PUR_INVWISE,
   item: url.GET_SALE_PURCHASE_REGISTER_ITEMWISE,
   party: url.GET_SALE_PURCHASE_REGISTER_PARTYWISE,
+  salesperson: url.GET_SALE_PURCHASE_REGISTER_PARTYWISE,
+  transporter: url.GET_SALE_PURCHASE_REGISTER_PARTYWISE,
   date: url.GET_SALE_PURCHASE_REGISTER_DATEWISE,
   month: url.GET_SALE_PURCHASE_REGISTER_MONTHWISE,
   transaction: url.GET_SALE_PURCHASE_REGISTER_TRANSACTIONWISE,
@@ -66,6 +73,20 @@ const EXPORT_COLUMNS = {
   ],
   party: [
     { accessor: "partyName", label: "Customer" },
+    { accessor: "invType", label: "Type" },
+    { accessor: "qty", label: "Total Qty" },
+    { accessor: "avgPrice", label: "Avg Price" },
+    ...SUMMARY_AMOUNT_COLUMNS,
+  ],
+  salesperson: [
+    { accessor: "partyName", label: "Sales Person" },
+    { accessor: "invType", label: "Type" },
+    { accessor: "qty", label: "Total Qty" },
+    { accessor: "avgPrice", label: "Avg Price" },
+    ...SUMMARY_AMOUNT_COLUMNS,
+  ],
+  transporter: [
+    { accessor: "partyName", label: "Transporter" },
     { accessor: "invType", label: "Type" },
     { accessor: "qty", label: "Total Qty" },
     { accessor: "avgPrice", label: "Avg Price" },
@@ -276,6 +297,11 @@ const formatDateForApi = (date) => {
 
 const RegisterReport = ({ type }) => {
   const invTypeValue = type === "SALE" ? "Sales" : "Purchase";
+  const isSaleRegister = type === "SALE";
+  const REPORT_TYPE_OPTIONS = useMemo(
+    () => (isSaleRegister ? [...BASE_REPORT_TYPE_OPTIONS, ...SALE_REPORT_TYPE_OPTIONS] : BASE_REPORT_TYPE_OPTIONS),
+    [isSaleRegister]
+  );
   const api = useMemo(() => new APIClient(), []);
   const [reportType, setReportType] = useState("date");
   const [searchParty, setSearchParty] = useState("");
@@ -293,9 +319,15 @@ const RegisterReport = ({ type }) => {
   const [selectedParty, setSelectedParty] = useState([]);
   const [selectedProduct, setSelectedProduct] = useState([]);
   const [invoiceNo, setInvoiceNo] = useState([]);
+  const [selectedSalesperson, setSelectedSalesperson] = useState([]);
+  const [selectedTransporter, setSelectedTransporter] = useState([]);
+  const [searchSalesperson, setSearchSalesperson] = useState("");
+  const [searchTransporter, setSearchTransporter] = useState("");
   const [partyOptions, setPartyOptions] = useState([]);
   const [productOptions, setProductOptions] = useState([]);
   const [invoiceOptions, setInvoiceOptions] = useState([]);
+  const [salespersonOptions, setSalespersonOptions] = useState([]);
+  const [transporterOptions, setTransporterOptions] = useState([]);
   const [refreshKey, setRefreshKey] = useState(0);
   const [companyInfo, setCompanyInfo] = useState(null);
   const [fromDate, setFromDate] = useState("2026-04-01");
@@ -316,12 +348,14 @@ const RegisterReport = ({ type }) => {
     const loadData = async () => {
       try {
         const toList = (res) => (Array.isArray(res) ? res : res?.data || []);
-        const [partiesRes, productsRes, compRes, salesRes, purchaseRes] = await Promise.all([
+        const [partiesRes, productsRes, compRes, salesRes, purchaseRes, salespersonRes, transporterRes] = await Promise.all([
           api.get(url.GET_PARTIES),
           api.get(url.GET_PRODUCTS_DETAILS),
           api.get(url.GET_COMPANY_PROFILE),
           api.get(url.GET_SALES_TRANSACTIONS).catch(() => []),
           api.get(url.GET_PURCHASE_TRANSACTIONS).catch(() => []),
+          api.get("/api/salesperson").catch(() => []),
+          api.get(url.GET_TRANSPORTERS).catch(() => []),
         ]);
         const parties = toList(partiesRes);
         const products = toList(productsRes);
@@ -358,6 +392,18 @@ const RegisterReport = ({ type }) => {
             return { value: name, label: name };
           }),
         );
+        setSalespersonOptions(
+          toList(salespersonRes).map((s) => ({
+            value: s.salespersonId || s.SalespersonId || s.salesperson_id || s.id,
+            label: s.salespersonName || s.SalespersonName || s.salesperson_name || s.name || "Salesperson",
+          })).filter((s) => s.value),
+        );
+        setTransporterOptions(
+          toList(transporterRes).map((t) => ({
+            value: t.transporterId || t.TransporterId || t.transporter_id || t.id,
+            label: t.displayName || t.DisplayName || t.transporterName || t.TransporterName || t.name || t.Name || "Transporter",
+          })).filter((t) => t.value),
+        );
       } catch (error) {
         console.error("Failed loading register filter options", error);
       }
@@ -371,6 +417,8 @@ const RegisterReport = ({ type }) => {
     selectedParty,
     selectedProduct,
     invoiceNo,
+    selectedSalesperson,
+    selectedTransporter,
   };
 
   const triggerGenerate = () => {
@@ -383,6 +431,8 @@ const RegisterReport = ({ type }) => {
     setSelectedParty([]);
     setSelectedProduct([]);
     setInvoiceNo([]);
+    setSelectedSalesperson([]);
+    setSelectedTransporter([]);
     setRefreshKey((prev) => prev + 1);
   };
 
@@ -401,6 +451,12 @@ const RegisterReport = ({ type }) => {
     };
     if (appliedReportType === "item") return <SalePurchaseRegisterItemwise {...commonProps} />;
     if (appliedReportType === "party") return <SalePurchaseRegisterPartywise {...commonProps} />;
+    if (appliedReportType === "salesperson") {
+      return <SalePurchaseRegisterPartywise {...commonProps} reportType="SALESPERSON" nameLabel="Sales Person" />;
+    }
+    if (appliedReportType === "transporter") {
+      return <SalePurchaseRegisterPartywise {...commonProps} reportType="TRANSPORTER" nameLabel="Transporter" />;
+    }
     if (appliedReportType === "date") return <SalePurchaseRegisterDatewise {...commonProps} />;
     if (appliedReportType === "month") return <SalePurchaseRegisterMonthwise {...commonProps} />;
     if (appliedReportType === "transaction") return <SalePurTransactionWiseRpt {...commonProps} />;
@@ -454,14 +510,14 @@ const RegisterReport = ({ type }) => {
   }, [appliedReportType, isSale]);
 
   const headerRows = useMemo(() => {
-    const reportLabel = REPORT_TYPE_OPTIONS.find(opt => opt.value === appliedReportType)?.label || appliedReportType;
+    const reportLabel = REPORT_TYPE_OPTIONS.find((opt) => opt.value === appliedReportType)?.label || appliedReportType;
     const excelHeader = `${titlePrefix} Register Report - ${reportLabel}`;
     return [
       [{ v: excelHeader, s: { font: { bold: true, sz: 14 }, alignment: { horizontal: "center" } } }],
       [{ v: companyInfo?.companyName || "SoftBook", s: { font: { bold: true }, alignment: { horizontal: "center" } } }],
       [""] // Spacing
     ];
-  }, [titlePrefix, appliedReportType, companyInfo]);
+  }, [titlePrefix, appliedReportType, companyInfo, REPORT_TYPE_OPTIONS]);
 
   const fetchExportData = async () => {
     let raw = [];
@@ -482,6 +538,7 @@ const RegisterReport = ({ type }) => {
       if (partyClause) conditions.push(partyClause);
       if (productClause) conditions.push(productClause);
       if (invoiceClause) conditions.push(invoiceClause);
+      appendSalespersonTransporterClauses(conditions, { selectedSalesperson, selectedTransporter });
 
       const where = conditions.length ? conditions.join(" AND ") : "1=1";
 
@@ -668,7 +725,7 @@ const RegisterReport = ({ type }) => {
     const qtyDecimals = appliedReportType === "inv" ? 0 : 2;
     const dateYearDigits = appliedReportType === "date" ? 4 : 2;
     const rows = (raw || []).map((item) => mapSummaryRow(item, { dateYearDigits, qtyDecimals }));
-    const labelKey = appliedReportType === "party"
+    const labelKey = appliedReportType === "party" || appliedReportType === "salesperson" || appliedReportType === "transporter"
       ? "partyName"
       : appliedReportType === "month"
         ? "invNo"
@@ -832,6 +889,58 @@ const RegisterReport = ({ type }) => {
                       }}
                     />
                   </Col>
+                  {isSaleRegister && (
+                    <>
+                      <Col md={2}>
+                        <Label>Sales Person</Label>
+                        <Select
+                          isMulti
+                          closeMenuOnSelect={false}
+                          value={selectedSalesperson}
+                          onChange={(value) => setSelectedSalesperson(value || [])}
+                          options={salespersonOptions}
+                          isClearable
+                          placeholder="Select..."
+                          menuPlacement="auto"
+                          menuPortalTarget={document.body}
+                          menuPosition="fixed"
+                          hideSelectedOptions={false}
+                          components={{ Option: CheckboxOption }}
+                          styles={multiFilterSelectStyles}
+                          inputValue={searchSalesperson}
+                          onInputChange={(value, actionMeta) => {
+                            if (actionMeta.action === "input-change") {
+                              setSearchSalesperson(value);
+                            }
+                          }}
+                        />
+                      </Col>
+                      <Col md={2}>
+                        <Label>Transporter</Label>
+                        <Select
+                          isMulti
+                          closeMenuOnSelect={false}
+                          value={selectedTransporter}
+                          onChange={(value) => setSelectedTransporter(value || [])}
+                          options={transporterOptions}
+                          isClearable
+                          placeholder="Select..."
+                          menuPlacement="auto"
+                          menuPortalTarget={document.body}
+                          menuPosition="fixed"
+                          hideSelectedOptions={false}
+                          components={{ Option: CheckboxOption }}
+                          styles={multiFilterSelectStyles}
+                          inputValue={searchTransporter}
+                          onInputChange={(value, actionMeta) => {
+                            if (actionMeta.action === "input-change") {
+                              setSearchTransporter(value);
+                            }
+                          }}
+                        />
+                      </Col>
+                    </>
+                  )}
                 </Row>
                 <Row className="mt-3 align-items-center">
                   <Col md={8}>

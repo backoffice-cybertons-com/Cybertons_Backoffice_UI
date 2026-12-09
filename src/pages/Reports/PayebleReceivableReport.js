@@ -286,6 +286,7 @@ const PayebleReceivableReport = () => {
                 <th>Zone</th>
                 <th>Sumul Area Incharge</th>
                 <th>Transporter</th>
+                <th>Sales Person</th>
                 <th className="text-end">Outstanding Amount</th>
                 <th className="text-end">D/C</th>
                 <th className="text-end">Weekly Avg</th>
@@ -347,6 +348,7 @@ const PayebleReceivableReport = () => {
                     <td>{sub.zoneName || sub.ZoneName}</td>
                     <td>{sub.sumulIncharge || sub.SumulIncharge}</td>
                     <td>{sub.transporterName || sub.TransporterName}</td>
+                    <td>{sub.salespersonName || sub.SalespersonName}</td>
                     {/* <td className="text-end">
                       {subOut.toLocaleString("en-IN", {
                         minimumFractionDigits: 2,
@@ -472,6 +474,11 @@ const PayebleReceivableReport = () => {
           accessor: "transporterName",
           label: "Transporter",
           accessorFn: (row) => row.transporterName || row.TransporterName || "",
+        },
+        {
+          accessor: "salespersonName",
+          label: "Sales Person",
+          accessorFn: (row) => row.salespersonName || row.SalespersonName || "",
         },
       );
     }
@@ -623,6 +630,7 @@ const PayebleReceivableReport = () => {
             <span>{row.sumulIncharge || row.SumulIncharge || ""}</span>
           ),
         },
+        
         {
           key: "transporterName",
           label: "Transporter",
@@ -631,6 +639,16 @@ const PayebleReceivableReport = () => {
           sortType: "string",
           cell: (row) => (
             <span>{row.transporterName || row.TransporterName || ""}</span>
+          ),
+        },
+        {
+          key: "salespersonName",
+          label: "Sales Person",
+          width: "180px",
+          align: "left",
+          sortType: "string",
+          cell: (row) => (
+            <span>{row.salespersonName || row.SalespersonName || ""}</span>
           ),
         },
       );

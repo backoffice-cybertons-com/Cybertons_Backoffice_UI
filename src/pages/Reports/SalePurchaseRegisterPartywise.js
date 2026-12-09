@@ -12,7 +12,7 @@ import CommonTable from "../../Components/Common/CommonTable";
 import "../../Components/Common/CommonTable.css";
 import HeaderForAllRpt from "../../Components/Common/HeaderForAllRpt";
 import FooterForAllRpt from "../../Components/Common/FooterForAllRpt";
-import { sqlEqualsOrIn } from "./registerFilterSql";
+import { sqlEqualsOrIn, appendSalespersonTransporterClauses } from "./registerFilterSql";
 
 /* ── helpers ──────────────────────────────────────────────── */
 const formatDateForApi = (date) => {
@@ -29,9 +29,9 @@ const formatDate = (date) => {
 };
 
 /* ── column definitions ────────────────────────────────────── */
-const buildColumns = () => [
+const buildColumns = (nameLabel = "Customer") => [
     {
-        key: "partyName", label: "Customer", width: "200px", align: "left", sortType: "string",
+        key: "partyName", label: nameLabel, width: "200px", align: "left", sortType: "string",
         totalType: "none",
     },
     {
@@ -95,6 +95,8 @@ const SalePurchaseRegisterPartywise = ({
     rowsPerPage,
     onTotalChange,
     tableRef,
+    reportType = "PARTY",
+    nameLabel = "Customer",
 }) => {
     const api = new APIClient();
 
@@ -120,7 +122,7 @@ const SalePurchaseRegisterPartywise = ({
     const [companyInfo, setCompanyInfo] = useState(null);
 
     /* ── columns (stable) ── */
-    const columns = useMemo(() => buildColumns(), []);
+    const columns = useMemo(() => buildColumns(nameLabel), [nameLabel]);
 
     /* ── load dropdowns + company info ── */
     useEffect(() => {
@@ -174,6 +176,7 @@ const SalePurchaseRegisterPartywise = ({
             if (partyClause) conditions.push(partyClause);
             if (productClause) conditions.push(productClause);
             if (invoiceClause) conditions.push(invoiceClause);
+            appendSalespersonTransporterClauses(conditions, globalFilters);
 
             const whereClause = conditions.length ? conditions.join(" AND ") : "1=1";
             const currentInvType = forcedInvType || invType;
@@ -182,7 +185,7 @@ const SalePurchaseRegisterPartywise = ({
                 params: {
                     companyId: localStorage.getItem("companyId") || null,
                     invType: currentInvType || null,
-                    reportType: "PARTY",
+                    reportType: reportType || "PARTY",
                     where: whereClause,
                 },
             });
@@ -191,7 +194,7 @@ const SalePurchaseRegisterPartywise = ({
 
             const processedData = raw.map(item => ({
                 ...item,
-                partyName: item.partyName || item.PartyName || item.customerName || item.customer_name || item.display_name || item.Party_Name || item.Party_name,
+                partyName: item.partyName || item.PartyName || item.salespersonName || item.SalespersonName || item.transporterName || item.TransporterName || item.customerName || item.customer_name || item.display_name || item.Party_Name || item.Party_name,
                 invType: item.invType || item.InvType || item.inv_type || "",
                 qty: item.qty || item.Qty || 0,
                 avgPrice: item.avgPrice || item.AvgPrice || 0,

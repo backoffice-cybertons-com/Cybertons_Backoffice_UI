@@ -18,7 +18,7 @@ import * as url from "../../helpers/url_helper";
 import HeaderForAllRpt from "../../Components/Common/HeaderForAllRpt";
 import FooterForAllRpt from "../../Components/Common/FooterForAllRpt";
 import CommonTable from "../../Components/Common/CommonTable";
-import { sqlEqualsOrIn } from "./registerFilterSql";
+import { sqlEqualsOrIn, appendSalespersonTransporterClauses } from "./registerFilterSql";
 import "../../Components/Common/CommonTable.css";
 
 /* ── helpers ───────────────────────────────────────────────── */
@@ -122,6 +122,7 @@ const SalePurTransactionWiseRpt = ({
       if (partyClause) conditions.push(partyClause);
       if (productClause) conditions.push(productClause);
       if (invoiceClause) conditions.push(invoiceClause);
+      appendSalespersonTransporterClauses(conditions, globalFilters);
 
       const whereClause = conditions.length > 0 ? conditions.join(" AND ") : "1=1";
       const currentInvType = forcedInvType || "";

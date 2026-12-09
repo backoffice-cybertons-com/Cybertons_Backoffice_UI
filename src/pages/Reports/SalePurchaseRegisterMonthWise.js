@@ -12,7 +12,7 @@ import CommonTable from "../../Components/Common/CommonTable";
 import "../../Components/Common/CommonTable.css";
 import HeaderForAllRpt from "../../Components/Common/HeaderForAllRpt";
 import FooterForAllRpt from "../../Components/Common/FooterForAllRpt";
-import { sqlEqualsOrIn } from "./registerFilterSql";
+import { sqlEqualsOrIn, appendSalespersonTransporterClauses } from "./registerFilterSql";
 
 /* ── helpers ──────────────────────────────────────────────── */
 const formatDateForApi = (date) => {
@@ -171,6 +171,7 @@ const SalePurchaseRegisterMonthwise = ({
             if (partyClause) conditions.push(partyClause);
             if (productClause) conditions.push(productClause);
             if (invoiceClause) conditions.push(invoiceClause);
+            appendSalespersonTransporterClauses(conditions, globalFilters);
 
             const whereClause = conditions.length ? conditions.join(" AND ") : "1=1";
             const currentInvType = forcedInvType || invType;

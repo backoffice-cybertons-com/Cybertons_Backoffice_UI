@@ -921,6 +921,14 @@ const SalesTransactionCreate = () => {
             validation.setFieldValue("gstNo", gstNo);
             validation.setFieldValue("placeOfSupply", party.placeOfSupply || party.PlaceOfSupply || party.place_of_supply || "");
 
+            // Default salesperson from party master (do not overwrite when loading edit/copy)
+            if (!skipLineRecalculation) {
+                const partySpId = party.salespersonId || party.SalespersonId || party.salesperson_id;
+                if (partySpId) {
+                    validation.setFieldValue("salespersonId", partySpId);
+                }
+            }
+
             // Fetch Outstanding Balance
             try {
                 const outstandingRaw = await getPartyOutstanding(opt.value);
@@ -1305,6 +1313,19 @@ const SalesTransactionCreate = () => {
                                                     noOptionsMessage={() => "No vehicles found for this transporter"}
                                                     value={vehicleOptions.find(v => v.value === validation.values.vehicleNo) || (validation.values.vehicleNo ? { label: validation.values.vehicleNo, value: validation.values.vehicleNo } : null)}
                                                     onChange={(opt) => validation.setFieldValue("vehicleNo", opt ? opt.value : "")}
+                                                    menuPortalTarget={document.body}
+                                                    styles={{ menuPortal: base => ({ ...base, zIndex: 9999 }) }}
+                                                />
+                                            </Col>
+                                            <Col md={3}>
+                                                <Label>Salesperson Name</Label>
+                                                <Select
+                                                    options={salespersons}
+                                                    isClearable={!isView}
+                                                    isDisabled={isView}
+                                                    placeholder="Select Salesperson"
+                                                    value={salespersons.find(s => String(s.value) === String(validation.values.salespersonId)) || null}
+                                                    onChange={(opt) => validation.setFieldValue("salespersonId", opt ? opt.value : "")}
                                                     menuPortalTarget={document.body}
                                                     styles={{ menuPortal: base => ({ ...base, zIndex: 9999 }) }}
                                                 />

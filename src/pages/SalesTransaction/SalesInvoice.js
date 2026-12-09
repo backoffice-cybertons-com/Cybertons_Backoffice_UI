@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { getCompanyProfile, getSalesTransactionDetails, getPartyCustomers, getGstIrnStatus, getGstIrnJson, generateGstIrn } from "../../helpers/fakebackend_helper";
+import { APIClient } from "../../helpers/api_helper";
 import "./SalesInvoice.css";
+
+const apiClient = new APIClient();
 import HeaderForAllReport from "../../Components/Common/HeaderForAllRpt";
 import FooterForAllRpt from "../../Components/Common/FooterForAllRpt";
 
@@ -60,6 +63,7 @@ const SalesInvoice = () => {
     const [irnStatus, setIrnStatus] = useState(null);
     const [irnBusy, setIrnBusy] = useState(false);
     const [irnMessage, setIrnMessage] = useState("");
+    const [salespersonName, setSalespersonName] = useState("");
 
     const fetchData = useCallback(async () => {
         try {
@@ -88,6 +92,21 @@ const SalesInvoice = () => {
                     String(c.partyId ?? c.PartyId) === String(partyId)
                 );
                 setPartyMaster(found || null);
+
+                const spId = tx.header.salespersonId || tx.header.SalespersonId;
+                if (spId) {
+                    try {
+                        const spList = await apiClient.get("/api/salesperson");
+                        const arr = Array.isArray(spList) ? spList : (spList?.data || []);
+                        const spFound = arr.find(s =>
+                            String(s.salespersonId ?? s.SalespersonId ?? s.salesperson_id) === String(spId));
+                        setSalespersonName(spFound?.salespersonName || spFound?.SalespersonName || spFound?.salesperson_name || "");
+                    } catch {
+                        setSalespersonName("");
+                    }
+                } else {
+                    setSalespersonName("");
+                }
 
                 try {
                     const irnRaw = await getGstIrnStatus(id);
@@ -390,6 +409,10 @@ const SalesInvoice = () => {
                                     <tr>
                                         <td className="si-lbl-col">Transporter Code</td>
                                         <td>: <strong>{transporterCode}</strong></td>
+                                    </tr>
+                                    <tr>
+                                        <td className="si-lbl-col">Salesperson</td>
+                                        <td>: <strong>{salespersonName || "-"}</strong></td>
                                     </tr>
                                 </tbody>
                             </table>

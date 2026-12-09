@@ -9,7 +9,7 @@ import CommonTable from "../../Components/Common/CommonTable";
 import "../../Components/Common/CommonTable.css";
 import HeaderForAllRpt from "../../Components/Common/HeaderForAllRpt";
 import FooterForAllRpt from "../../Components/Common/FooterForAllRpt";
-import { sqlEqualsOrIn } from "./registerFilterSql";
+import { sqlEqualsOrIn, appendSalespersonTransporterClauses } from "./registerFilterSql";
 
 /* ── helpers ──────────────────────────────────────────────── */
 const formatDate = (d) => d ? new Date(d).toISOString().split('T')[0] : null;
@@ -148,6 +148,7 @@ const SalePurchaseRegisterItemwise = ({
             if (partyClause) conditions.push(partyClause);
             if (productClause) conditions.push(productClause);
             if (invoiceClause) conditions.push(invoiceClause);
+            appendSalespersonTransporterClauses(conditions, globalFilters);
 
             const where = conditions.length ? conditions.join(" AND ") : "1=1";
 
